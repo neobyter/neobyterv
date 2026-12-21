@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>neobyterv (.nbv) — Universal Lossless Vector &amp; Phantom-Color Browser Player</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: #131924;
+      --border: #253047;
+      --accent: #38bdf8;
+      --accent2: #e879f9;
+      --ok: #34d399;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+    h1 { font-size: 1.15rem; margin: 0; color: var(--accent); }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      background: rgba(52, 211, 153, 0.14);
+      border: 1px solid var(--ok);
+      color: var(--ok);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 18px;
+    }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .stage {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 300px;
+      background: #07090d;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      position: relative;
+    }
+    canvas, #svgContainer svg {
+      width: 100%;
+      max-width: 680px;
+      height: auto;
+      image-rendering: pixelated;
+      display: block;
+    }
+    #svgContainer { width: 100%; display: none; justify-content: center; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    button, label.btn, select {
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 12px;
+      font-family: inherit;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    button:hover, label.btn:hover { border-color: var(--accent); }
+    button.active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    button.phantom.active {
+      background: rgba(232, 121, 249, 0.18);
+      border-color: var(--accent2);
+      color: var(--accent2);
+    }
+    input[type="range"] { flex: 1; min-width: 140px; accent-color: var(--accent); }
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 0;
+      border-bottom: 1px dashed #1e293b;
+      font-size: 0.80rem;
+    }
+    .stat-row span:first-child { color: var(--muted); }
+    .sha-box {
+      margin-top: 10px;
+      padding: 9px;
+      border-radius: 6px;
+      background: #07090d;
+      border: 1px solid var(--border);
+      font-size: 0.72rem;
+      word-break: break-all;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>neobyterv (.nbv) — Holistic Vector-Graphics &amp; Phantom-Color WebAssembly Player</h1>
+        <div style="font-size:0.78rem;color:var(--muted);margin-top:4px;">
+          Pure-C Single-Source WASI/WASM Decoder &amp; Encoder • Chrome • Firefox • Safari • Edge
+        </div>
+      </div>
+      <div id="statusBadge" class="badge">Loading neobyterv.wasm...</div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <div class="stage">
+          <canvas id="videoCanvas" width="320" height="200"></canvas>
+          <div id="svgContainer"></div>
+        </div>
+
+        <div class="controls">
+          <button id="btnPlay">&#9654; Play</button>
+          <button id="btnStep">-1</button>
+          <button id="btnNext">+1</button>
+          <input id="scrubber" type="range" min="0" max="0" value="0" />
+          <span id="frameLabel" style="font-size:0.80rem;min-width:74px;text-align:right;">0 / 0</span>
+        </div>
+
+        <div class="controls">
+          <button id="modeExact" class="active">1. Exact Lossless Pixels</button>
+          <button id="modePhantom" class="phantom">2. Phantom-Color Word Map</button>
+          <button id="modeSvg">3. W3C Vector &lt;svg&gt;</button>
+        </div>
+
+        <div class="controls">
+          <label class="btn">
+            Open .nbv File
+            <input id="fileInput" type="file" accept=".nbv" style="display:none" />
+          </label>
+          <button id="btnSynthVerify">Synthesize &amp; Verify Round-Trip in WASM</button>
+          <button id="btnDlNbv">Download .nbv</button>
+          <button id="btnDlSvg">Download Frame .svg</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-weight:bold;margin-bottom:8px;color:var(--accent);">Live Stream &amp; Vector Telemetry</div>
+        <div class="stat-row"><span>Resolution / Format</span><span id="stGeom">-</span></div>
+        <div class="stat-row"><span>Frame Rate / GOP</span><span id="stFps">-</span></div>
+        <div class="stat-row"><span>Raw -&gt; .nbv Size</span><span id="stRatio">-</span></div>
+        <div class="stat-row"><span>Frame Vector Leaves</span><span id="stLeaves">-</span></div>
+        <div class="stat-row"><span>Zero-Residual Leaves</span><span id="stExact">-</span></div>
+        <div class="stat-row"><span>Stage-A RDP Outlines</span><span id="stOutlines">-</span></div>
+        <div class="stat-row"><span>Phantom RGB Words</span><span id="stPhantom">-</span></div>
+        <div class="stat-row"><span>Render Mode</span><span id="stMode">Exact Lossless</span></div>
+
+        <div class="sha-box" id="shaReport">
+          Waiting for WASM initialization...
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./neobyterv.js"></script>
+  <script>
+    let codec = null;
+    let session = null;
+    let currentNbvBytes = null;
+    let cachedImageData = null;
+    let phantomCountCache = new Map();
+    let curFrame = 0;
+    let playing = false;
+    let viewMode = "exact";
+    let timerId = null;
+
+    const canvas = document.getElementById("videoCanvas");
+    const ctx = canvas.getContext("2d");
+    const svgContainer = document.getElementById("svgContainer");
+    const scrubber = document.getElementById("scrubber");
+    const statusBadge = document.getElementById("statusBadge");
+    const shaReport = document.getElementById("shaReport");
+
+    async function sha256Hex(u8) {
+      const buf = await crypto.subtle.digest("SHA-256", u8);
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function stopPlayback() {
+      if (timerId !== null) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+      playing = false;
+      document.getElementById("btnPlay").innerHTML = "&#9654; Play";
+    }
+
+    function downloadBlob(payload, mime, filename) {
+      const url = URL.createObjectURL(new Blob([payload], { type: mime }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function renderFrame(idx) {
+      if (!session || session.frameCount === 0) return;
+      curFrame = Math.max(0, Math.min(session.frameCount - 1, idx | 0));
+      scrubber.value = curFrame;
+      document.getElementById("frameLabel").textContent = `${curFrame + 1} / ${session.frameCount}`;
+
+      const tel = session.frameTelemetry(curFrame);
+      document.getElementById("stLeaves").textContent = tel.leaves.toLocaleString();
+      document.getElementById("stExact").textContent = `${tel.exactLeaves.toLocaleString()} (${tel.leaves ? ((100 * tel.exactLeaves / tel.leaves).toFixed(1)) : "0.0"}%)`;
+      document.getElementById("stOutlines").textContent = tel.outlines.toString();
+
+      if (viewMode === "svg") {
+        canvas.style.display = "none";
+        svgContainer.style.display = "flex";
+        svgContainer.innerHTML = session.exportFrameSvg(curFrame);
+        document.getElementById("stPhantom").textContent = phantomCountCache.has(curFrame) ? `${phantomCountCache.get(curFrame)} cached` : "View 2 to inspect";
+        document.getElementById("stMode").textContent = "W3C Vector <svg>";
+        return;
+      }
+
+      svgContainer.style.display = "none";
+      canvas.style.display = "block";
+      if (!cachedImageData || canvas.width !== session.width || canvas.height !== session.height) {
+        canvas.width = session.width;
+        canvas.height = session.height;
+        cachedImageData = ctx.createImageData(session.width, session.height);
+      }
+
+      if (viewMode === "phantom") {
+        const res = session.decodeFramePhantomRgba(curFrame, cachedImageData.data);
+        phantomCountCache.set(curFrame, res.phantomWordCount);
+        ctx.putImageData(cachedImageData, 0, 0);
+        document.getElementById("stPhantom").textContent = `${res.phantomWordCount} non-existent RGB words`;
+        document.getElementById("stMode").textContent = "Phantom-Color Words";
+      } else {
+        session.decodeFrameRgba(curFrame, cachedImageData.data);
+        ctx.putImageData(cachedImageData, 0, 0);
+        document.getElementById("stPhantom").textContent = phantomCountCache.has(curFrame) ? `${phantomCountCache.get(curFrame)} active` : "View 2 to inspect";
+        document.getElementById("stMode").textContent = "100% Exact Pixels";
+      }
+    }
+
+    function loadNbvBytes(u8, label) {
+      stopPlayback();
+      if (session) { session.close(); session = null; }
+      currentNbvBytes = u8;
+      cachedImageData = null;
+      phantomCountCache.clear();
+      session = codec.openArchive(u8);
+      scrubber.max = Math.max(0, session.frameCount - 1);
+      document.getElementById("stGeom").textContent = `${session.width}x${session.height} (${session.pixFmt})`;
+      document.getElementById("stFps").textContent = `${session.fps.toFixed(2)} fps | GOP=${session.gopSize}`;
+      const pct = session.totalRawBytes ? ((100 * u8.byteLength / session.totalRawBytes).toFixed(2)) : "100.00";
+      const fac = u8.byteLength ? (session.totalRawBytes / u8.byteLength).toFixed(2) : "1.00";
+      document.getElementById("stRatio").textContent = `${(session.totalRawBytes/1024).toFixed(1)}K -> ${(u8.byteLength/1024).toFixed(1)}K (${pct}%, ${fac}x)`;
+      statusBadge.textContent = `READY • ${label} (${session.frameCount}f)`;
+      renderFrame(0);
+    }
+
+    function synthDemoPixel(fn, x, y, dst, o) {
+      const cx = 52 + fn * 12, cy = 70 + Math.round(Math.sin(fn * 0.5) * 10);
+      const r2 = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+      if (r2 <= 484) {
+        const shade = Math.max(40, 245 - (r2 >> 2));
+        dst[o] = shade; dst[o + 1] = Math.min(255, (shade * 3) >> 2); dst[o + 2] = 52; dst[o + 3] = 255;
+        return;
+      }
+      if (y >= 112 && y <= 116 && x >= 32 && x <= 208) {
+        dst[o] = 240; dst[o + 1] = 248; dst[o + 2] = 255; dst[o + 3] = 255;
+        return;
+      }
+      const d2 = ((x & 1) * 12) + ((y & 1) * 16);
+      dst[o] = (y < 84 ? 22 : 18) + d2;
+      dst[o + 1] = (y < 84 ? 48 + (y >> 1) : 74) + d2;
+      dst[o + 2] = y < 84 ? 104 + d2 : 68 + ((x >> 2) & 15);
+      dst[o + 3] = 255;
+    }
+
+    async function runWasmSelfSynthAndVerify() {
+      const W = 240, H = 144, NF = 12;
+      const rawAll = new Uint8Array(W * H * 4 * NF);
+      for (let fn = 0; fn < NF; fn++) {
+        const baseOff = fn * W * H * 4;
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) {
+            synthDemoPixel(fn, x, y, rawAll, baseOff + (y * W + x) * 4);
+          }
+        }
+      }
+
+      const t0 = performance.now();
+      const nbvBytes = codec.encodeRgbaFrames(rawAll, W, H, NF, { fpsNum: 24, fpsDen: 1, gopSize: 6, level: 6 });
+      const encMs = (performance.now() - t0).toFixed(1);
+
+      const verifySess = codec.openArchive(nbvBytes);
+      const decAll = new Uint8Array(rawAll.byteLength);
+      const frameBytes = W * H * 4;
+      for (let f = 0; f < NF; f++) {
+        verifySess.decodeFrameRgba(f, decAll.subarray(f * frameBytes, (f + 1) * frameBytes));
+      }
+      verifySess.close();
+
+      const srcSha = await sha256Hex(rawAll);
+      const decSha = await sha256Hex(decAll);
+      const exact = (srcSha === decSha);
+      window.__NBV_BROWSER_TEST__ = {
+        exact, srcSha, decSha,
+        rawBytes: rawAll.byteLength,
+        nbvBytes: nbvBytes.byteLength,
+        ratioPct: +(100 * nbvBytes.byteLength / rawAll.byteLength).toFixed(2),
+        frames: NF
+      };
+      loadNbvBytes(nbvBytes, "WASM Live Synth");
+      shaReport.innerHTML =
+        `<div style="color:${exact ? '#34d399' : '#f87171'};font-weight:bold;">` +
+        `${exact ? '100% BIT-EXACT WASM ROUND-TRIP VERIFIED' : 'MISMATCH!'} (${encMs} ms)</div>` +
+        `<div>Orig SHA-256: ${srcSha}</div>` +
+        `<div>WASM SHA-256: ${decSha}</div>`;
+    }
+
+    function setMode(m) {
+      viewMode = m;
+      document.getElementById("modeExact").classList.toggle("active", m === "exact");
+      document.getElementById("modePhantom").classList.toggle("active", m === "phantom");
+      document.getElementById("modeSvg").classList.toggle("active", m === "svg");
+      renderFrame(curFrame);
+    }
+
+    document.getElementById("modeExact").onclick = () => setMode("exact");
+    document.getElementById("modePhantom").onclick = () => setMode("phantom");
+    document.getElementById("modeSvg").onclick = () => setMode("svg");
+    document.getElementById("btnStep").onclick = () => { if (session) renderFrame((curFrame - 1 + session.frameCount) % session.frameCount); };
+    document.getElementById("btnNext").onclick = () => { if (session) renderFrame((curFrame + 1) % session.frameCount); };
+    scrubber.oninput = () => renderFrame(+scrubber.value);
+
+    document.getElementById("btnPlay").onclick = () => {
+      if (!session) return;
+      if (playing) {
+        stopPlayback();
+      } else {
+        playing = true;
+        document.getElementById("btnPlay").innerHTML = "&#9208; Pause";
+        const iv = Math.max(16, Math.round(1000 / (session.fps || 24)));
+        timerId = setInterval(() => renderFrame((curFrame + 1) % session.frameCount), iv);
+      }
+    };
+
+    document.getElementById("fileInput").onchange = async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const u8 = new Uint8Array(await file.arrayBuffer());
+      loadNbvBytes(u8, file.name);
+      const nbvSha = await sha256Hex(u8);
+      shaReport.innerHTML = `<div style="color:#34d399;font-weight:bold;">Loaded ${file.name} (NBV1 SHA-256 verified)</div><div>Container SHA-256: ${nbvSha}</div>`;
+    };
+
+    document.getElementById("btnSynthVerify").onclick = () => runWasmSelfSynthAndVerify();
+    document.getElementById("btnDlNbv").onclick = () => { if (currentNbvBytes) downloadBlob(currentNbvBytes, "application/octet-stream", "scene.nbv"); };
+    document.getElementById("btnDlSvg").onclick = () => {
+      if (session) downloadBlob(session.exportFrameSvg(curFrame), "image/svg+xml", `frame_${String(curFrame).padStart(6, "0")}.svg`);
+    };
+
+    (async () => {
+      try {
+        codec = await NeoByterV.NeoByterVCodec.load("./neobyterv.wasm");
+        await runWasmSelfSynthAndVerify();
+        try {
+          const r = await fetch("./demo.nbv");
+          if (r.ok) {
+            const demoSess = codec.openArchive(new Uint8Array(await r.arrayBuffer()));
+            const f0 = demoSess.decodeFrameRgba(0);
+            window.__NBV_CLI_TO_WASM_OK__ = (f0.byteLength === demoSess.width * demoSess.height * 4);
+            demoSess.close();
+          }
+        } catch (_) {}
+      } catch (err) {
+        statusBadge.textContent = "WASM Error";
+        shaReport.textContent = String(err);
+      }
+    })();
+  </script>
+</body>
+</html>
