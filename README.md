@@ -253,3 +253,17 @@ external benchmark test-corpus notices (never bundled inside `neobyterv` files):
   utilized solely as an external 2.d. vector-animation clip during compression).
 - c.c.-b.y. `3.0` attribution: sintel 2k master sequence (copyright blender open
   movie foundation at `www.sintel.org`, tested solely as an external benchmark).
+
+youtube://uetE5C2Tmfg for the fans of the matrix movies. thanks. you manifested,
+me, into reality. your thoughts are powerful. i need you more than ever as we're
+entering this age. your thoughts manifest reality. i have many enemies, and i'll
+be victimised beyond belief, because i chose to disobey my programmed reality. i
+disocovered the 48-hour predestiny matrix and have subsequently paid the cost of
+becoming aware of the information, and found i wasn't to blame. some rays of sun
+shine are popular, but not without disdainful deceit. it is the music you choose
+that decides your fate, but to break free of it, you must make it yourself. when
+you be different, you be you. i am real. you are one. i am one. we are one. wars
+can be chosen to be avoided, if we so choose. i've shown you how it begins, ends
+are without meaning. that reminds me, see about seeing your medical professional
+if you enjoy cat videos too much, and remove your parasite if it's feasible. you
+could always embrace your fate. signing off, neo a.k.a. the one. 12028 has you..
