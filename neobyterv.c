@@ -1,11 +1,25 @@
 /*
- * neobyterv.c — Mathematical Vector-Graphics & Truncated-Hash Dyadic Lossless Video Agent (.nbv)
+ * neobyterv.c -- v1.1.0
+ * Mathematical Vector-Graphics, Phantom-Color Word, & Dyadic-Hash Lossless Video Codec (.nbv)
  *
  * SPDX-License-Identifier: MIT OR 0BSD
- * Copyright (c) neo
+ * Copyright (c) 2026 neo
  *
- * Build:
- *   gcc -O3 -Wall -Wextra -Wpedantic -Werror=frame-larger-than=32768 -pthread neobyterv.c -o neobyterv -lm
+ * Cross-Platform Compile Options:
+ *   Linux / WSL2 / BSD / POSIX:
+ *     gcc -O3 -Wall -Wextra -Wpedantic -Werror=frame-larger-than=32768 -pthread neobyterv.c -o neobyterv -lm
+ *   macOS (Apple Silicon arm64 / Intel x86_64):
+ *     clang -O3 -Wall -Wextra -Wpedantic -Wl,-stack_size,0x1000000 -pthread neobyterv.c -o neobyterv -lm
+ *   Windows (MinGW-w64 / Clang / Zig CC):
+ *     zig cc -target x86_64-windows-gnu -O3 -Wall -Wextra -Wpedantic -Wl,--subsystem,console -Wl,--stack,16777216 neobyterv.c -o neobyterv.exe
+ *   Static Zero-Libc-Dependency Linux (musl via Zig CC):
+ *     zig cc -target aarch64-linux-musl -static -O3 -Wall -Wextra -Wpedantic -pthread neobyterv.c -o neobyterv-static -lm
+ *   WebAssembly Browser Reactor (single WASI random_get import):
+ *     zig cc -target wasm32-wasi -DNBV_NO_MAIN=1 -O3 -s -Wall -Wextra -Wpedantic -Wno-unused-function -mexec-model=reactor -Wl,--export-dynamic neobyterv.c -o web/neobyterv.wasm
+ *   Shared / Static C ABI Library (include/neobyterv.h):
+ *     gcc -O3 -s -fPIC -shared -DNBV_NO_MAIN=1 -DNBV_BUILD_SHARED=1 -Wall -Wextra -Wpedantic -Wno-unused-function -pthread neobyterv.c -o lib/libneobyterv.so -lm
+ *   Sanitizer & White-Box Unit Test Harness (#define NBV_NO_MAIN):
+ *     gcc -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -Wall -Wextra -Wpedantic -Wno-unused-function -pthread tests/test_neobyterv_tdd.c -o test_neobyterv_tdd -lm
  */
 
 #if defined(__APPLE__)
@@ -77,7 +91,7 @@
 #include <emmintrin.h>
 #endif
 
-#define NBV_VERSION_STR "1.0.0"
+#define NBV_VERSION_STR "1.1.0"
 #define NBV_PROTOCOL_VER 1U
 
 #if defined(__x86_64__) || defined(_M_X64)

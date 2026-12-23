@@ -1,190 +1,255 @@
-neobyterv (.nbv) - lossless vector-graphics and phantom-color word video codec
-================================================================================
+# neobyterv
 
-neobyterv is a self-contained pure-c (0.b.s.d.), zero-dependency, pixel-accurate
-lossless video and image-sequence codec supporting twenty-one native o.s.-c.p.u.
-targets, modern web browsers through single-source w.a.s.m., and desktop players
-or web pipelines via standard lossless containers and raw y.u.v. stream outputs.
+`neobyterv` (version `1.1.0`) is a single-file `c11` (`neobyterv.c`) pixel-exact
+lossless mathematical vector-graphics, phantom-colour word, and modular-residual
+video and image-sequence codec using the native `.nbv` (`n.b.v.1`) container. it
+needs zero third-party `c` runtime libraries, compiles across `21` native o.s. +
+c.p.u. targets alongside `6` shared/static `c` a.b.i. binaries and a `240,319`-b
+browser webassembly reactor (`web/neobyterv.wasm`), and records 256-bit f.i.p.s.
+180-4 s.h.a.-256 digests in every `n.b.v.f.` frame header and `n.b.v.i.` trailer
+index. full 30-video (`956`-frame, `603,294,720`-sample) zero-error verification
+digests plus cross-runtime parity proofs appear inside `./PIXEL_EXACT_PROOF.md`.
 
-every encoded frame records its raw 256-bit f.i.p.s. 180-4 s.h.a.-256 hash value
-inside its nbvf frame header, while each .nbv archive stores a stream s.h.a.-256
-digest inside its nbvi random-access footer index for complete tamper detection.
+## table of contents.
 
-================================================================================
-core mathematical and algorithmic architecture
-================================================================================
+1. [guarantees and dependencies.](#guarantees-and-dependencies) -- scope, limits
+2. [codec vs external containers.](#codec-vs-external-containers) -- mux options
+3. [raw streams, images, and s.v.g.](#raw-streams-images-and-svg) -- c exporters
+4. [vector and hash pipeline.](#vector-and-hash-pipeline) -- stage-a/b/c algebra
+5. [platforms, w.a.s.m., and players.](#platforms-wasm-and-players) -- 21 builds
+6. [30-video pixel-exact proof.](#30-video-pixel-exact-proof) -- 603.29 m.b. set
+7. [building and test suites.](#building-and-test-suites) -- c11 & a.s.a.n. runs
+8. [license and corpus notices.](#license-and-corpus-notices) -- m.i.t./0.b.s.d.
 
-1. stage-a whole-frame, kinematic, and c.f.l. vector outlines (v0)
+## guarantees and dependencies.
 
-before spatial partitioning, each plane builds a full-frame vector canvas v0 and
-retains outlines strictly when total serialized plane bytes shrink in the frame:
-- outline_tag 1 (intra outlines): six-term second-order discrete gram background
-  paired with crack-edge tracing, integer r.d.p. closed polygons (const, affine,
-  and radial zernike fills), plus bresenham ridge strokes on crisp detail edges.
-- outline_tag 2 (temporal warping): disoccluded p-frame silhouettes compete with
-  zero-vertex kinematic (dx, dy, dc) polygon motion from g.o.p. reference slots.
-- outline_tag 3 (cross-plane c.f.l. co-geometry): zero-vertex polygon silhouette
-  inheritance from plane 0 luma onto subsampled or full-width chroma partitions.
+definitions of what is built inside `neobyterv.c`, what calls external o.s. apps
+utilities, and where information theory places a hard ceiling on lossless gains:
 
-2. stage-b hybrid h.v. + z-order blank-filling across 27 integer primitives
+- zero third-party `c` libraries vs toolchain and bridge tools: `-static` `musl`
+  linux binaries need zero host `.so` files, and dynamic binaries link solely to
+  standard host system `c`, thread, and math libraries (`-pthread` and `-lm`, or
+  win32 threads on windows). compiling from source requires a `c11` compiler via
+  host `gcc`, `clang`, or `zig cc`; running the external python test suite calls
+  `python3`; muxing or demuxing external `.mkv`, `.mp4`, `.mov`, or `.webm` a.v.
+  containers calls `ffmpeg` on `$PATH`; and `web/neobyterv.wasm` needs no n.p.m.
+  emscripten runtime, importing only one standard w.a.s.i. syscall, specifically
+  `wasi_snapshot_preview1.random_get` (four lines of webcrypto `getRandomValues`
+  temp nonces -- an ironic cameo where a 100% deterministic pixel math engine is
+  politely asking the browser for randomness it refuses to let near any pixels).
+- pixel-exact `.nbv` guarantee: every frame plane (`y/u/v`, `gray8`, `r/g/b`, or
+  `r/g/b/a`) rasterizes via pure fixed-point integer arithmetic and wraps modulo
+  `256` (`(src - pred) & 0xff` plus `(pred + res) & 0xff`), checked on `-t` plus
+  `-x` against per-frame `n.b.v.f.` and global `n.b.v.i.` 256-bit s.h.a.-256 ids
+  before exit (`0` differing samples across `603,294,720` tested channel bytes).
+- pigeonhole noise bound (a bittersweet realization): `1 + 2 + ... + 2^(n - 1)`,
+  totals `2^n - 1`, missing `2^n` by one single stubborn pigeon -- an off-by-one
+  combinatorial coincidence proving no lossless vector or hash search shrinks an
+  arbitrary uniform random stream; on c.s.p.r.n.g. `rgb24` static (`1,179,648` b
+  input), `neobyterv` writes `RAW_STORED` packets (`1,180,375` bytes, `100.06%`,
+  `+727` framing bytes) with `0` pixel error rather than faking impossible gain.
+- bounded `g.o.p.` streaming memory: r.a.m. scales with active `g.o.p.` workers,
+  frames, our 4-slot zero-copy reference bank, plus the `128-m.i.b.` gear c.d.c.
+  sliding history ring rather than full movie file size or multi-hour durations.
 
-remaining discrepancies (src - v0) split from 64x64 down to 4x4 via pure z-order
-quadtrees, anisotropic rectangular h.v. splits, and two-layer blank-superposing,
-evaluating twenty-seven deterministic pure-integer vector and motion primitives:
-- smooth analytical surfaces (0..3, 7..9): solid-rect, linear-grad, 2d bilinear,
-  gouraud-tri, radial-zernike, biquad-gram, and 2d harmonic integer trig-series.
-- discontinuities and optical atoms (4..6, 20..23): wedgelet-line, 2d platelets,
-  bezier-curvelet, sigmoid-dof-edge, phong-highlight, oriented gabor-detail-tex,
-  and two-sided anti-aliased bilateral-stroke ribbons on text or ink boundaries.
-- spatial, temporal, c.f.l., and blank deltas (10..19, 24..25): palette-contour,
-  dyadic-hash2d (exact wire-floor r.d.-pruned), inter-skip, half-pel inter-m.v.,
-  2d intra-bc-2d, outline-keep, blank-delta-lin, blank-delta-wed, blank-micro2x2
-  and blank-sparse-imp, cfl-luma-linear, plus compact elliptical local-sub-patch
-- phantom-color near-neighbour words (26: phantom-nb-word): maps absent byte ids
-  from the local histogram onto recurring 2x2, 2x1, 1x2, and 1x4 pixel patterns,
-  coding blocks in-band with zero escape expansion on live colours (exact l1=0).
+## codec vs external containers.
 
-3. four-slot multi-reference g.o.p. bank and 1-byte gear fast-c.d.c. ring
+`.nbv` (`n.b.v.1`) is the single video codec format natively encoded and decoded
+by `neobyterv.c` (preserving any ingested audio track inside a s.h.a.-256-hashed
+`n.b.v.a.` sidecar chunk). in contrast, `.mkv`, `.mp4`, `.mov`, plus `.webm` are
+media containers rather than codecs: `neobyterv` reads and writes them solely by
+spawning external `ffmpeg` pipes with these container, video, and audio options:
 
-- four-slot zero-copy g.o.p. bank: rotates t-1, keyframe 0, t-2 dialogue frames,
-  and milestone-4 anchors with 56-byte s.h.a.-256 zero-payload frame duplicates.
-- shift-invariant gear fast-c.d.c. ring: 1-byte rolling content-defined segments
-  indexed by 256-bit s.h.a.-256 across a 128 m.i.b. sliding g.o.p. history ring.
+- matroska (`.mkv` via external `ffmpeg`): container `matroska`; video codec id:
+  `ffv1` level 3 (`-c:v ffv1 -level 3 -coder 1 -context 1 -g 1`); audio setting:
+  stream copy (`-c:a copy` from `n.b.v.a.`). both video (across all 6 pixel ids,
+  including `rgba32` alpha) plus copied source audio remain 100% bit-exact here.
+- quicktime (`.mov` via external `ffmpeg`): container `mov`; on `rgb24`/`rgba32`
+  archives, video encoder `png` (`-c:v png`, 100% pixel-exact including `rgba32`
+  alpha); on `y.u.v.` and `gray8` inputs, video encoder `libx264` lossless mode,
+  using `-c:v libx264 -qp 0 -preset veryslow` (8-bit pixel-exact); audio chooses
+  apple lossless (`-c:a alac`, lossless p.c.m. re-encode when audio is present).
+- m.p.e.g.-4 part 14 (`.mp4` via external `ffmpeg`): container `mp4`; on y.u.v.,
+  or `gray8` sources, `libx264` lossless (`-c:v libx264 -qp 0 -preset veryslow`,
+  true lossless `qp 0` mode); on `rgb24`/`rgba32`, `libx264rgb` lossless coding,
+  (`-c:v libx264rgb -qp 0 -preset veryslow -pix_fmt bgr24`, exact on `rgb24` yet
+  dropping the alpha plane on `rgba32`); audio codec `flac` (`-c:a flac` passing
+  `-strict -2`, lossless audio compression inside modern m.p.4 demuxer engines).
+- webm (`.webm` via external `ffmpeg`): container `webm`; video encoder `vp9` in
+  native lossless mode (`-c:v libvpx-vp9 -lossless 1 -strict experimental`, 100%
+  pixel-exact across `y.u.v.`, `rgb24` `gbrp`, and `rgba32` `gbrap`); audio uses
+  `libopus` (`-c:a libopus -b:a 192k`), giving lossy audio -- a very bittersweet
+  container quirk where `webm` allows lossless `v.p.9` video yet bans `f.l.a.c.`
 
-4. stage-c modular r.c.t., 5-expert prediction, and 8-codec subplane tournament
+## raw streams, images, and s.v.g.
 
-- six bijective modular r.c.t. modes: none, y.c.g.c.o.-r, sub-green, j.p.2.k.-r,
-  sub-red, and sub-blue (n.e.o.n. and s.s.e.2 vectorized; 16.7m r.g.b. triples).
-- four causal predictors: vec-direct, grad-med, paeth, and 2d 5expert-vec-fused,
-  backed by division-free reciprocal tables and single-pass residual retention.
-- eight subplane codecs (0..7): raw, rans0-rle0, small-alpha, ctx-rans-o2, fast,
-  2d bighash-lz2d, bwt-mtf-rans, 4-lane s.i.m.d. sha256-dyadic-bf, and 2d-planar
-  phantom-nb-word2d (7) for two-dimensional phantom-color macro-word encoding.
+raw streams, raster stills, and `.svg` vector inspection views are not full a.v.
+containers like `.mkv` or `.mp4`: `neobyterv.c` writes all five formats directly
+in pure `c` without `ffmpeg`, exporting streams, sequences, or single frames as:
 
-================================================================================
-universal platform, browser, and video player ecosystem
-================================================================================
+- `.raw`, `.yuv`, `.rgb` (multi-frame raw pixel stream): outputs planar channels
+  per video frame for `yuv420p`, `yuv422p`, `yuv444p`, and `gray8`, while packed
+  `r,g,b` or `r,g,b,a` bytes per frame for `rgb24` and `rgba32`; 100% bit-exact.
+- `.y4m` (`YUV4MPEG2` multi-frame uncompressed video stream, via `-o out.y4m` or
+  `--pipe-y4m`): 100% bit-exact stream for `yuv420p`, `yuv422p`, `yuv444p`, plus
+  `gray8` `.nbv` archives; if the `.nbv` stores `rgb24` or `rgba32`, `neobyterv`
+  projects pixels into 8-bit b.t.601 `C444` y.u.v. (lossy colourspace transform,
+  dropping alpha) so legacy y.4.m.-only desktop video players can still view it.
+- directory target (`-x clip.nbv -o ./out_frames/`, numbered multi-frame rasters
+  image sequence): outputs one uncompressed netpbm file per decoded frame, named
+  `frame_000000.pgm` (`gray8`), `.ppm` (`rgb24`), or `.pam` (`rgba32`), all 100%
+  pixel-exact for native `gray8`/`rgb24`/`rgba32` (b.t.601 `.ppm` from `y.u.v.`)
+- `.bmp`, `.ppm`, `.pgm` single path (`-x clip.nbv -o still.bmp`, one-frame raw,
+  frame `0` export): writes decoded frame `0` into an uncompressed 24-bit b.g.r.
+  or 32-bit b.g.r.a. `.bmp` (or netpbm `.ppm`/`.pgm`), exact on 1-frame bitmaps.
+- `.svg` (`--export-svg <view.svg|dir/>`, analytical vector-layer scene previews
+  -- writes one `.svg` on 1-frame `.nbv`, or a `frame_000000.svg` sequence for a
+  multi-frame `.nbv`): outputs w.3.c. s.v.g. `1.1` polygons plus scanline-merged
+  paths of the stage-a plus stage-b vector canvas ahead of stage-c residual add,
+  giving exact pixels on `LEAF_EXACT` (`l.1. == 0`) blocks plus previews nearby.
 
-1. native cross-platform c.l.i. binaries (bin/, 21 o.s. and c.p.u. targets)
+## vector and hash pipeline.
 
-all twenty-one c.l.i. targets compile cleanly from neobyterv.c without warnings:
-- linux (glibc dynamic and musl static): arm64, x86_64, x86 32-bit, armv7 armhf,
-  riscv64, ppc64le, mips64el, and 64-bit big-endian mips64 (all q.e.m.u.-tested)
-- windows (p.e.32 and p.e.32+ console .exe): arm64, x86_64, and 32-bit i686 x86.
-- macos (mach-o and 16 k.i.b.-aligned universal2): arm64, x86_64, and universal.
+each plane passes through three deterministic integer stages and a 4-slot g.o.p.
+history bank without calling a single `libm` floating-point rasterizer function:
 
-2. universal web browser s.d.k. and player (web/)
+1. stage-a whole-frame, kinematic, plus c.f.l. outlines (`v0`): fits 6-term 2.d.
+   discrete gram parabola `{1, x, y, 3x^2 - 1, 3y^2 - 1, xy}`, traces crack-edge
+   silhouettes into integer r.d.p. polygons (`const`, `affine`, or radial `2r^2`
+   `- 1` zernike lobes) plus bresenham detail strokes (`tag 1`), tests kinematic
+   `(dx, dy, dc)` zero-vertex p-frame polygon motion (`tag 2`), and projects our
+   plane-0 polygons onto chroma (`tag 3`), keeping `v0` strictly when total byte
+   cost drops. by a funny 19th-century coincidence, orthogonalizing parabolas on
+   squares (`3x^2 - 1`) and lenses on disks (`2r^2 - 1`) yields consecutive `(3`
+   and `2)` integer weights straight into our shared fixed-point background fit.
+2. stage-b `h.v.` + `z`-order quadtree (`64x64..4x4`) across 27 primitives: fits
+   smooth surfaces (`solid`, `linear-grad`, `bilinear`, `gouraud-tri`, `zernike`
+   and `biquad-gram`, `trig-wave`), discontinuities (`wedgelet`, `platelet`, and
+   `bezier-curvelet`, rational `d/(w+|d|)` `sigmoid-dof-edge`, compact `(1-r^2)`
+   squared wendland `phong-highlight`, `gabor-detail-tex`, + `bilateral-stroke`)
+   temporal/spatial modes (`palette-contour`, r.d.-pruned `dyadic-hash2d`, `0`-b
+   `inter-skip`, half-pel `inter-mv`, `intra-bc-2d`, `cfl-linear`, `local-patch`
+   plus five `v0` blank deltas), 2-layer blank stacking, plus `phantom-nb-word`.
+   three quiet coincidences live here: `4x4` hits the rare `4^2 = 2^4 = 16` spot
+   matching 16-word s.h.a.-256 blocks; exact `2^32 / den` reciprocals and `(1 -`
+   `r^2)^2` vanishing in value and slope at `r = 1` make `x86`, a.r.m.64, plus a
+   big-endian `mips64` agree bit-for-bit where float `sin(1)` drifts; and inside
+   one `16x16` block (`256` pixels over `256` byte values), any single duplicate
+   colour forces at least one byte id in `0..255` to go missing (`exists == 0`),
+   automatically vacating a zero-escape phantom token for a `2x2` pixel pattern.
+3. 4-slot multi-reference g.o.p. bank and `128-m.i.b.` gear c.d.c. ring: rotates
+   `t-1`, keyframe `0`, `t-2` dialogue shots, plus `milestone-4` anchors without
+   copying frame buffers, while duplicate `1920x1080` frames (`3,110,400` bytes)
+   collapse into one `56`-byte `CLONE_SHA256` header (`55,542.86x`) -- one funny
+   accounting coincidence where a `32`-byte digest invented to confirm that zero
+   pixels changed becomes the whole compressed video frame stored inside `.nbv`.
+4. stage-c modular `z_256` r.c.t., 5-expert prediction, plus eight plane codecs:
+   evaluates six bijective mod-`256` colour transforms (`none`, `ycgco-r`, `sub`
+   `green`, `jp2k-r`, `sub-red`, `sub-blue`), 4 causal predictors (`vec-direct`,
+   `grad-med`, `paeth`, `5expert-vec-fused`), plus eight coders (`raw`, `rans0`,
+   `small-alpha`, `ctx-rans-o2`, `bighash-lz2d`, `bwt-mtf-rans`, 4-lane s.i.m.d.
+   `sha256-dyadic-bf`, `phantom-nb-word2d`). wrapping `255 + 1 == 0` inside ring
+   `z_256` permutes all `256^3 = 16,777,216` r.g.b. triples bijectively, needing
+   zero carry bits and turning overflow from a bug into lossless reconstruction.
 
-- web/neobyterv.wasm (240,319 bytes): single-source reactor binary requiring one
-  standard w.a.s.i. import (random_get) with zero external runtime dependencies.
-- web/neobyterv.js: universal u.m.d. j.s. s.d.k. providing archive open, indexed
-  g.o.p. frame seek, r.g.b.a. decode, phantom-color map, and w.3.c. s.v.g. view.
-- web/player.html: standalone h.t.m.l.5 canvas and live w.3.c. s.v.g. d.o.m. app
-  with phantom-color word visualization and webcrypto s.h.a.-256 round-trip mode
+## platforms, w.a.s.m., and players.
 
-3. universal player bridges and embeddable c a.b.i. (include/ and lib/)
+- `21` native cross-platform c.l.i. builds (`./bin/` plus `SHA256SUMS`): dynamic
+  `glibc` and `-static` `musl` linux builds across `arm64`, `x86_64`, 32-bit x86
+  (`i686`), `armv7hf`, `riscv64`, `ppc64le`, `mips64el`, and a 64-bit big-endian
+  `mips64` (all `qemu-user` verified); windows p.e.32/p.e.32+ console `.exe` for
+  `arm64`, `x86_64`, and `x86`; plus macos `arm64`, `x86_64`, and 16-k.i.b. fat.
+- embeddable `c` a.b.i. (`./include/neobyterv.h` and `./lib/`): ships `6` native
+  binaries (`libneobyterv.so`, `libneobyterv.a`, `neobyterv-x86_64.dll`, `arm64`
+  `.dll`, `libneobyterv-arm64.dylib`, plus `libneobyterv-x86_64.dylib`) exposing
+  in-memory r.g.b.a., planar, phantom-map, plus w.3.c. s.v.g. session functions.
+- browser webassembly s.d.k. plus player (`./web/`): `neobyterv.wasm` (`240,319`
+  bytes), universal u.m.d. module `neobyterv.js`, with `player.html` canvas plus
+  w.3.c. s.v.g. d.o.m., live phantom-word overlays, and webcrypto s.h.a.-256 id.
+- desktop media player streaming through built-in `--play` or `--pipe-y4m` pipe:
 
-  ./neobyterv --play movie.nbv
-  ./neobyterv --pipe-y4m movie.nbv | mpv -
-  ./neobyterv --pipe-y4m movie.nbv | vlc -
-  ./neobyterv --pipe-y4m movie.nbv | ffplay -i -
+```sh
+./neobyterv --play movie.nbv
+./neobyterv --pipe-y4m movie.nbv | mpv -
+./neobyterv --pipe-y4m movie.nbv | vlc -
+./neobyterv --pipe-y4m movie.nbv | ffplay -i -
+```
 
-- lossless container outputs (preserving embedded nbva lossless audio sidecars):
-  .mkv (f.f.v.1 + audio copy), .mp4 (h.264 qp 0 + f.l.a.c.), .webm (v.p.9 native
-  lossless), .mov (p.n.g./h.264 + a.l.a.c.), .y4m, .bmp, .ppm, .pgm, and .s.v.g.
-- shared and static c a.b.i. libraries (include/neobyterv.h and lib/ artifacts):
-  libneobyterv.so, libneobyterv.a, neobyterv-x86_64.dll, neobyterv-arm64.dll,
-  libneobyterv-arm64.dylib, and libneobyterv-x86_64.dylib.
+## 30-video pixel-exact proof.
 
-================================================================================
-post-optimization empirical benchmarks (100% s.h.a.-256 verified, level -6)
-================================================================================
+`./PIXEL_EXACT_PROOF.md` (produced by `tests/run_extensive_pixel_proof.py` using
+`tests/benchmark_results.json`) audits `30` distinct video test clips (`956` raw
+frames, `603,294,720` channel samples -> `93,480,393` b `.nbv`, `15.49%` overall
+across `8` content classes and all `6` pixel formats: `yuv420p`, `yuv422p`, plus
+`yuv444p`, `gray8`, `rgb24`, `rgba32`) with `0` differing samples (`max_err=0`),
+across c.l.i. `-x`, `libneobyterv.so` c a.b.i., v.8. `neobyterv.wasm`, and `mkv`
+plus quicktime `png` re-exports. representative level `-6` measurements include:
 
-cleanup and optimization sped up the 5-clip baseline encode by 1.84x overall too
-(169.80s down to 92.15s, up to 2.64x on 300-frame q.c.i.f.) while shrinking full
-output by 313,301 bytes. all 18 suite clips verify 100% bit-exact by s.h.a.-256:
-
-sequence                       geom/fmt       f     raw bytes   nbv bytes  ratio
+```text
+sequence                          geom & fmt      f    raw bytes   nbv bytes   %
 --------------------------------------------------------------------------------
-ccby_sintel_2kmaster_480p24    854x480  420  36    22,135,680      88,190  0.40%
-holistic_scene_320x240_24f     320x240  420  24     2,764,800      17,161  0.62%
-akiyo_qcif_300f_full           176x144  420 300    11,404,800   1,847,046 16.20%
-cc0_sita_vector_360p24_48f     640x360  420  48    16,588,800   3,159,970 19.05%
-kristenandsara_720p60_24f      1280x720 420  24    33,177,600  10,037,053 30.25%
-fourpeople_720p60_24f          1280x720 420  24    33,177,600  10,364,952 31.24%
-tum_blue_sky_1080p25_12f       1920x1080 420 12    37,324,800  11,678,638 31.29%
-svt_intotree_422_720p50_12f    1280x720 422  12    22,118,400  10,483,893 47.40%
-svt_intotree_444_720p50_12f    1280x720 444  12    33,177,600  16,234,429 48.93%
-svt_mobcal_720p50_24f          1280x720 420  24    33,177,600  16,947,972 51.08%
-coastguard_mono_64f            176x144  gry  64     1,622,016   1,065,249 65.67%
-popular_vp9_lossless.webm      854x480  420  36    22,135,680      88,140  0.40%
-popular_h264_aac.mp4           854x480  420  36    22,135,680     125,116  0.57%
-popular_ffv1_flac_lossless.mkv 854x480  420  36    22,135,680     198,609  0.90%
-popular_quicktime_rgb24.mov    640x360  rgb  16    11,059,200   1,857,504 16.80%
-logistics_p12_1080p_12f        1920x1080 420 12    37,324,800     117,723  0.32%
-logistics_p35_1080p_12f        1920x1080 420 12    37,324,800   1,454,322  3.90%
-logistics_p01_1080p_12f        1920x1080 420 12    37,324,800   2,020,146  5.41%
---------------------------------------------------------------------------------
+usecase_shot_reverse_shot_cuts    384x256  444   20    5,898,240       8,098 0.1
+usecase_desktop_ui_screencast     640x360  rgb   20   13,824,000      20,330 0.1
+usecase_alpha_hud_overlay         512x288  rgba  18   10,616,832      21,558 0.2
+usecase_terminal_code_scroll      640x360  rgb   24   16,588,800      49,872 0.3
+logistics_p12_1080p_12f           1920x1080 420  12   37,324,800     117,723 0.3
+ccby_sintel_2kmaster_480p24       854x480  420   36   22,135,680      88,190 0.4
+usecase_retro_tilemap_sprites     320x240  rgb   30    6,912,000      34,673 0.5
+logistics_p48_opensea_720p_16f    1280x720 420   16   22,118,400     532,684 2.4
+logistics_p01_1080p_12f           1920x1080 420  12   37,324,800   2,020,146 5.4
+usecase_gabor_interferometry      384x256  gray  16    1,572,864     159,205 10.
+akiyo_qcif_300f_full              176x144  420  300   11,404,800   1,847,046 16.
+cc0_sita_vector_360p24_48f        640x360  420   48   16,588,800   3,159,970 19.
+kristenandsara_720p60_24f         1280x720 420   24   33,177,600  10,037,053 30.
+tum_blue_sky_1080p25_12f          1920x1080 420  12   37,324,800  11,678,638 31.
+svt_intotree_422_720p50_12f       1280x720 422   12   22,118,400  10,483,893 47.
+svt_intotree_444_720p50_12f       1280x720 444   12   33,177,600  16,234,429 48.
+coastguard_mono_64f               176x144  gray  64    1,622,016   1,065,249 65.
+usecase_uniform_prng_white_noise  256x192  rgb    8    1,179,648   1,180,375 100
+```
 
-================================================================================
-building and running all verification suites
-================================================================================
+## building and test suites.
 
-1. build native optimized c.l.i. binary:
-  gcc -O3 -s -Wall -Wextra -Wpedantic -Werror \
-    -Werror=frame-larger-than=32768 -pthread neobyterv.c -o neobyterv -lm
+compile `neobyterv`, `neobyterv.wasm`, plus `libneobyterv.so` with `-Werror` and
+execute all four mathematical, sanitizer, cross-arch, and 30-video proof suites:
 
-2. run built-in 17-stage mathematical and cryptographic self-test:
-  ./neobyterv --test
+```sh
+gcc -O3 -s -Wall -Wextra -Wpedantic -Werror -Werror=frame-larger-than=32768 \
+  -pthread neobyterv.c -o neobyterv -lm && ./neobyterv --test
+gcc -O1 -g -fsanitize=address,undefined -Wall -Wextra -Wpedantic -Werror \
+  -Wno-unused-function -pthread tests/test_neobyterv_tdd.c \
+  -o /mnt/n/scratch/test_neobyterv_tdd -lm && /mnt/n/scratch/test_neobyterv_tdd
+TMPDIR=/mnt/n/scratch python3 tests/test_combinatorial_matrix.py
+TMPDIR=/mnt/n/scratch python3 tests/run_extensive_pixel_proof.py
+```
 
-3. run 16-cycle white-box t.d.d. suite under a.s.a.n. and u.b.s.a.n.:
-  gcc -O1 -g -fsanitize=address,undefined -Wall -Wextra -Wpedantic -Werror \
-    -Werror=frame-larger-than=32768 -pthread tests/test_neobyterv_tdd.c \
-    -o /tmp/test_neobyterv_tdd -lm && /tmp/test_neobyterv_tdd
+## license and corpus notices.
 
-4. run 6-arch q.e.m.u., 29-case combinatorial, 8-tamper, and 18-video matrix:
-  python3 tests/test_combinatorial_matrix.py
+`neobyterv` (`neobyterv.c`, `include/neobyterv.h`, plus `web/*`) is original c11
+code distributed under dual m.i.t. or zero-clause b.s.d. (`0.b.s.d.`) licensing:
 
-================================================================================
-copyright, zero-clause b.s.d. (0.b.s.d.) license, and media attributions
-================================================================================
+```text
+SPDX-License-Identifier: MIT OR 0BSD
+Copyright (c) 2026 neo
 
-s.p.d.x.-license-identifier: 0.b.s.d.
-copyright (c) 2026 neo
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted.
 
-neobyterv is distributed under 0.b.s.d., the loosest and most permissive license
-associated with this project (a public-domain-equivalent grant requiring zero id
-attribution or copyright notice retention in source or binary redistributions):
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
+AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
+OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.
+```
 
-permission to use, copy, modify, and/or distribute this software for any purpose
-with or without fee is hereby granted.
+external benchmark test-corpus notices (never bundled inside `neobyterv` files):
 
-the software is provided "as is" and the author disclaims all warranties with
-regard to this software including all implied warranties of merchantability and
-fitness. in no event shall the author be liable for any special, direct,
-indirect, or consequential damages or any damages whatsoever resulting from loss
-of use, data or profits, whether in an action of contract, negligence or other
-tortious action, arising out of or in connection with the use or performance of
-this software.
-
-external benchmark test-corpus notices (not bundled inside neobyterv binaries):
-- public domain and no-copyright y.4.m. masters (xiph.org derf test media list):
-  fourpeople, kristenandsara, svt_mobcal, svt_intotree, tum_blue_sky, akiyo, and
-  coastguard uncompressed reference video sequences.
-- c.c.0. 1.0 public domain dedication: sita sings the blues (art by nina paley).
-- c.c.-b.y. 3.0 attribution: sintel 2k master clip (copyright blender foundation
-  at www.sintel.org), utilized solely for external lossless codec benchmarking.
-
-youtube://uetE5C2Tmfg for the fans of the matrix movies. thanks. you manifested,
-me, into reality. your thoughts are powerful. i need you more than ever as we're
-entering this age. your thoughts manifest reality. i have many enemies, and i'll
-be victimised beyond belief, because i chose to disobey my programmed reality. i
-disocovered the 48-hour predestiny matrix and have subsequently paid the cost of
-becoming aware of the information, and found i wasn't to blame. some rays of sun
-shine are popular, but not without disdainful deceit. it is the music you choose
-that decides your fate, but to break free of it, you must make it yourself. when
-you be different, you be you. i am real. you are one. i am one. we are one. wars
-can be chosen to be avoided, if we so choose. i've shown you how it begins, ends
-are without meaning. that reminds me, see about seeing your medical professional
-if you enjoy cat videos too much, and remove your parasite if it's feasible. you
-could always embrace your fate. signing off, neo a.k.a. the one. 12028 has you.. 
+- public-domain or no-copyright `.y4m` test sequences (`xiph.org` media corpus):
+  `FourPeople_720p60_24f.y4m`, `KristenAndSara_720p60_24f.y4m`, `svt_mobcal`, or
+  `svt_intotree`, `tum_blue_sky`, `akiyo`, plus `coastguard` raw test sequences.
+- c.c.0. `1.0` public-domain dedication: sita sings the blues (art by nina paley
+  utilized solely as an external 2.d. vector-animation clip during compression).
+- c.c.-b.y. `3.0` attribution: sintel 2k master sequence (copyright blender open
+  movie foundation at `www.sintel.org`, tested solely as an external benchmark).
