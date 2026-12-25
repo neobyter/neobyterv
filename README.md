@@ -159,7 +159,7 @@ history bank without calling a single `libm` floating-point rasterizer function:
   (`i686`), `armv7hf`, `riscv64`, `ppc64le`, `mips64el`, and a 64-bit big-endian
   `mips64` (all `qemu-user` verified); windows p.e.32/p.e.32+ console `.exe` for
   `arm64`, `x86_64`, and `x86`; plus macos `arm64`, `x86_64`, and 16-k.i.b. fat.
-- embeddable `c` a.b.i. (`./include/neobyterv.h` and `./lib/`): ships `6` native
+- embeddable `c` a.b.i. (`NBV_HEADER_ONLY`, `--emit-header`, `./lib/`): `6` host
   binaries (`libneobyterv.so`, `libneobyterv.a`, `neobyterv-x86_64.dll`, `arm64`
   `.dll`, `libneobyterv-arm64.dylib`, plus `libneobyterv-x86_64.dylib`) exposing
   in-memory r.g.b.a., planar, phantom-map, plus w.3.c. s.v.g. session functions.
@@ -225,7 +225,7 @@ TMPDIR=/mnt/n/scratch python3 tests/run_extensive_pixel_proof.py
 
 ## license and corpus notices.
 
-`neobyterv` (`neobyterv.c`, `include/neobyterv.h`, plus `web/*`) is original c11
+`neobyterv` (single-file `neobyterv.c` plus `./web/*` files) is standalone `c11`
 code distributed under dual m.i.t. or zero-clause b.s.d. (`0.b.s.d.`) licensing:
 
 ```text

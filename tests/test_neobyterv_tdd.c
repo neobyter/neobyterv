@@ -3,7 +3,6 @@
  *
  * SPDX-License-Identifier: MIT OR 0BSD
  */
-#include "../include/neobyterv.h"
 #define NBV_NO_MAIN 1
 #include "../neobyterv.c"
 

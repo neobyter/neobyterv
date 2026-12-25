@@ -16,11 +16,97 @@
  *     zig cc -target aarch64-linux-musl -static -O3 -Wall -Wextra -Wpedantic -pthread neobyterv.c -o neobyterv-static -lm
  *   WebAssembly Browser Reactor (single WASI random_get import):
  *     zig cc -target wasm32-wasi -DNBV_NO_MAIN=1 -O3 -s -Wall -Wextra -Wpedantic -Wno-unused-function -mexec-model=reactor -Wl,--export-dynamic neobyterv.c -o web/neobyterv.wasm
- *   Shared / Static C ABI Library (include/neobyterv.h):
+ *   Shared / Static C ABI Library (#define NBV_HEADER_ONLY or --emit-header):
  *     gcc -O3 -s -fPIC -shared -DNBV_NO_MAIN=1 -DNBV_BUILD_SHARED=1 -Wall -Wextra -Wpedantic -Wno-unused-function -pthread neobyterv.c -o lib/libneobyterv.so -lm
  *   Sanitizer & White-Box Unit Test Harness (#define NBV_NO_MAIN):
  *     gcc -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -Wall -Wextra -Wpedantic -Wno-unused-function -pthread tests/test_neobyterv_tdd.c -o test_neobyterv_tdd -lm
  */
+
+#ifndef NEOBYTERV_H
+#define NEOBYTERV_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifndef NBV_API
+#if defined(__wasm__)
+#define NBV_API(sym) __attribute__((visibility("default"), export_name(#sym)))
+#elif defined(_WIN32) && defined(NBV_BUILD_SHARED)
+#define NBV_API(sym) __declspec(dllexport)
+#elif (defined(__GNUC__) || defined(__clang__)) && defined(NBV_BUILD_SHARED)
+#define NBV_API(sym) __attribute__((visibility("default")))
+#else
+#define NBV_API(sym)
+#endif
+#endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#ifndef NBV_PIX_FMT_DEFINED
+#define NBV_PIX_FMT_DEFINED 1
+enum {
+  NBV_PIX_GRAY8   = 0,
+  NBV_PIX_RGB24   = 1,
+  NBV_PIX_RGBA32  = 2,
+  NBV_PIX_YUV444P = 3,
+  NBV_PIX_YUV422P = 4,
+  NBV_PIX_YUV420P = 5,
+  NBV_PIX_COUNT   = 6
+};
+#endif
+
+typedef struct nbv_mem_session_s nbv_mem_session_t;
+
+NBV_API(nbv_mem_alloc) void *nbv_mem_alloc(size_t n);
+NBV_API(nbv_mem_free) void nbv_mem_free(void *p);
+
+NBV_API(nbv_enc_rgba_frames_mem)
+size_t nbv_enc_rgba_frames_mem(const uint8_t *rgba_frames,
+                               uint32_t width, uint32_t height,
+                               uint32_t n_frames,
+                               uint32_t fps_num, uint32_t fps_den,
+                               uint32_t gop_size, int level,
+                               uint8_t *out_nbv, size_t out_cap);
+
+NBV_API(nbv_dec_open_mem) nbv_mem_session_t *nbv_dec_open_mem(const uint8_t *nbv_bytes, size_t nbv_len);
+NBV_API(nbv_dec_close_mem) void nbv_dec_close_mem(nbv_mem_session_t *s);
+
+NBV_API(nbv_dec_width) uint32_t nbv_dec_width(const nbv_mem_session_t *s);
+NBV_API(nbv_dec_height) uint32_t nbv_dec_height(const nbv_mem_session_t *s);
+NBV_API(nbv_dec_frame_count) uint32_t nbv_dec_frame_count(const nbv_mem_session_t *s);
+NBV_API(nbv_dec_pix_fmt) uint32_t nbv_dec_pix_fmt(const nbv_mem_session_t *s);
+NBV_API(nbv_dec_fps_num) uint32_t nbv_dec_fps_num(const nbv_mem_session_t *s);
+NBV_API(nbv_dec_fps_den) uint32_t nbv_dec_fps_den(const nbv_mem_session_t *s);
+NBV_API(nbv_dec_gop_size) uint32_t nbv_dec_gop_size(const nbv_mem_session_t *s);
+NBV_API(nbv_dec_total_raw_bytes) uint64_t nbv_dec_total_raw_bytes(const nbv_mem_session_t *s);
+NBV_API(nbv_dec_frame_leaves) uint32_t nbv_dec_frame_leaves(const nbv_mem_session_t *s, uint32_t frame_idx);
+NBV_API(nbv_dec_frame_exact_leaves) uint32_t nbv_dec_frame_exact_leaves(const nbv_mem_session_t *s, uint32_t frame_idx);
+NBV_API(nbv_dec_frame_outlines) uint32_t nbv_dec_frame_outlines(const nbv_mem_session_t *s, uint32_t frame_idx);
+
+NBV_API(nbv_dec_frame_rgba)
+int nbv_dec_frame_rgba(nbv_mem_session_t *s, uint32_t frame_idx, uint8_t *out_rgba);
+
+NBV_API(nbv_dec_frame_phantom_rgba)
+int nbv_dec_frame_phantom_rgba(nbv_mem_session_t *s, uint32_t frame_idx,
+                               uint8_t *out_rgba, uint32_t *out_n_words);
+
+NBV_API(nbv_dec_frame_planar)
+size_t nbv_dec_frame_planar(nbv_mem_session_t *s, uint32_t frame_idx,
+                            uint8_t *out_planar, size_t out_cap);
+
+NBV_API(nbv_dec_frame_svg_mem)
+size_t nbv_dec_frame_svg_mem(nbv_mem_session_t *s, uint32_t frame_idx,
+                             char *out_svg, size_t out_cap);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* NEOBYTERV_H */
+
+#ifndef NBV_HEADER_ONLY
 
 #if defined(__APPLE__)
 #define _DARWIN_C_SOURCE 1
@@ -58,6 +144,9 @@
 #include <inttypes.h>
 #include <limits.h>
 #include <math.h>
+#if !defined(__wasm__)
+#include <signal.h>
+#endif
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -80,6 +169,7 @@
 #include <dirent.h>
 #include <pthread.h>
 #include <sys/ioctl.h>
+#include <sys/statvfs.h>
 #include <sys/time.h>
 #include <unistd.h>
 #endif
@@ -118,30 +208,12 @@
 #define NBV_HOST_ARCH "generic"
 #endif
 
-#if defined(__wasm__)
-#define NBV_API(sym) __attribute__((visibility("default"), export_name(#sym)))
-#elif defined(_WIN32) && defined(NBV_BUILD_SHARED)
-#define NBV_API(sym) __declspec(dllexport)
-#elif (defined(__GNUC__) || defined(__clang__)) && defined(NBV_BUILD_SHARED)
-#define NBV_API(sym) __attribute__((visibility("default")))
-#else
-#define NBV_API(sym)
-#endif
-
 #if defined(__GNUC__) || defined(__clang__)
 #define NBV_NOINLINE __attribute__((noinline))
 #elif defined(_MSC_VER)
 #define NBV_NOINLINE __declspec(noinline)
 #else
 #define NBV_NOINLINE
-#endif
-
-#if defined(__has_include)
-#if __has_include("include/neobyterv.h")
-#include "include/neobyterv.h"
-#elif __has_include("../include/neobyterv.h")
-#include "../include/neobyterv.h"
-#endif
 #endif
 
 /* ============================================================================
@@ -1773,22 +1845,31 @@ static void nbv_bwt_sort_interval(uint32_t *sa, int left, int right, const nbv_b
       return;
     }
     int mid = left + ((right - left) >> 1);
-    int32_t piv = nbv_bwt_key2(ctx, sa[mid]);
-    int i = left, j = right;
-    while (i <= j) {
-      while (nbv_bwt_key2(ctx, sa[i]) < piv) i++;
-      while (nbv_bwt_key2(ctx, sa[j]) > piv) j--;
-      if (i <= j) {
-        uint32_t t = sa[i]; sa[i] = sa[j]; sa[j] = t;
-        i++; j--;
+    int32_t kl = nbv_bwt_key2(ctx, sa[left]);
+    int32_t km = nbv_bwt_key2(ctx, sa[mid]);
+    int32_t kr = nbv_bwt_key2(ctx, sa[right]);
+    int32_t piv = (kl < km) ? ((km < kr) ? km : (kl < kr ? kr : kl))
+                            : ((kl < kr) ? kl : (km < kr ? kr : km));
+    /* 3-way Dutch-National-Flag partition: [left..lt-1] < piv, [lt..gt] == piv, [gt+1..right] > piv */
+    int lt = left, i = left, gt = right;
+    while (i <= gt) {
+      int32_t ki = nbv_bwt_key2(ctx, sa[i]);
+      if (ki < piv) {
+        uint32_t t = sa[lt]; sa[lt] = sa[i]; sa[i] = t;
+        lt++; i++;
+      } else if (ki > piv) {
+        uint32_t t = sa[i]; sa[i] = sa[gt]; sa[gt] = t;
+        gt--;
+      } else {
+        i++;
       }
     }
-    if (j - left < right - i) {
-      if (left < j) nbv_bwt_sort_interval(sa, left, j, ctx);
-      left = i;
+    if (lt - left < right - gt) {
+      if (left < lt - 1) nbv_bwt_sort_interval(sa, left, lt - 1, ctx);
+      left = gt + 1;
     } else {
-      if (i < right) nbv_bwt_sort_interval(sa, i, right, ctx);
-      right = j;
+      if (gt + 1 < right) nbv_bwt_sort_interval(sa, gt + 1, right, ctx);
+      right = lt - 1;
     }
   }
 }
@@ -2143,6 +2224,8 @@ static inline void nbv_sha256_bf_index_to_chunk(uint32_t p, uint32_t A, size_t L
     for (size_t j = 0U; j < L; ++j) out_c[j] = sym[(p >> (2U * j)) & 3U];
   } else if (A == 8U) {
     for (size_t j = 0U; j < L; ++j) out_c[j] = sym[(p >> (3U * j)) & 7U];
+  } else if (A == 16U) {
+    for (size_t j = 0U; j < L; ++j) out_c[j] = sym[(p >> (4U * j)) & 15U];
   } else {
     uint32_t t = p;
     for (size_t j = 0U; j < L; ++j) {
@@ -2297,6 +2380,152 @@ static void *nbv_bf_enc_worker(void *arg) {
 
 static volatile int g_nbv_in_worker_pool = 0;
 
+/* Thread-safe process-wide canonical (0..A-1) collision-table memoizer for SHA256-Dyadic-BF */
+typedef struct {
+  uint32_t  A;
+  uint32_t  L;
+  uint32_t  t1_bits;
+  uint32_t  t2_bits;
+  uint32_t  n_poss;
+  uint32_t  n_buckets;
+  uint32_t *head;      /* [n_buckets + 1] CSR offsets */
+  uint32_t *q;         /* [n_poss] candidate indices sorted by (h1<<t2)|h2 */
+} nbv_bf_memo_t;
+
+#define NBV_BF_MEMO_MAX 16
+static nbv_bf_memo_t g_nbv_bf_memos[NBV_BF_MEMO_MAX];
+static volatile int  g_nbv_bf_memo_cnt  = 0;
+static volatile int  g_nbv_bf_memo_spin = 0;
+
+static inline void nbv_bf_spin_lock(void) {
+#if defined(_WIN32)
+  while (InterlockedCompareExchange((volatile LONG *)&g_nbv_bf_memo_spin, 1L, 0L) != 0L) { SwitchToThread(); }
+#elif defined(__wasm__)
+  g_nbv_bf_memo_spin = 1;
+#else
+  while (__atomic_exchange_n(&g_nbv_bf_memo_spin, 1, __ATOMIC_ACQUIRE) != 0) {
+    /* spin */
+  }
+#endif
+}
+static inline void nbv_bf_spin_unlock(void) {
+#if defined(_WIN32)
+  InterlockedExchange((volatile LONG *)&g_nbv_bf_memo_spin, 0L);
+#elif defined(__wasm__)
+  g_nbv_bf_memo_spin = 0;
+#else
+  __atomic_store_n(&g_nbv_bf_memo_spin, 0, __ATOMIC_RELEASE);
+#endif
+}
+
+typedef struct {
+  uint32_t     start_p, end_p, A;
+  size_t       L;
+  unsigned int t1_bits, t2_bits;
+  uint32_t    *comb_out;
+} nbv_bf_memo_job_t;
+
+static void *nbv_bf_memo_worker(void *arg) {
+  nbv_bf_memo_job_t *jb = (nbv_bf_memo_job_t *)arg;
+  uint8_t sym[16];
+  for (uint32_t d = 0U; d < 16U; ++d) sym[d] = (uint8_t)d;
+  const size_t L = jb->L;
+  uint32_t W4[16][4];
+  memset(W4, 0, sizeof(W4));
+  for (int k = 0; k < 4; ++k) W4[15][k] = (uint32_t)(L * 8U);
+  uint32_t p = jb->start_p;
+  for (; p + 4U <= jb->end_p; p += 4U) {
+    uint8_t c4[4][32];
+    nbv_bf_prepare_w4(p, jb->A, L, sym, c4, W4);
+    uint32_t st16_4[8][4], h1_4[4];
+    nbv_sha256_bf_inner16_x4(W4, st16_4, jb->t1_bits, h1_4);
+    for (uint32_t k = 0U; k < 4U; ++k) {
+      uint32_t wk[16], sk[8];
+      for (int r = 0; r < 16; ++r) wk[r] = W4[r][k];
+      for (int j = 0; j < 8; ++j) sk[j] = st16_4[j][k];
+      uint32_t h2 = nbv_sha256_bf_finish60(wk, sk, jb->t2_bits);
+      jb->comb_out[p + k] = (h1_4[k] << jb->t2_bits) | h2;
+    }
+  }
+  for (; p < jb->end_p; ++p) {
+    uint8_t cb[32];
+    uint32_t W[16], st16[8];
+    nbv_sha256_bf_index_to_chunk(p, jb->A, L, sym, cb);
+    nbv_sha256_bf_pack_msg(cb, L, W);
+    uint32_t h1 = nbv_sha256_bf_inner16(W, st16, jb->t1_bits);
+    uint32_t h2 = nbv_sha256_bf_finish60(W, st16, jb->t2_bits);
+    jb->comb_out[p] = (h1 << jb->t2_bits) | h2;
+  }
+  return NULL;
+}
+
+static const nbv_bf_memo_t *nbv_get_or_build_bf_memo(uint32_t A, size_t L, uint32_t n_poss,
+                                                     unsigned int t1_bits, unsigned int t2_bits) {
+  if (n_poss > (1U << 21U) || (t1_bits + t2_bits) > 22U) return NULL;
+  int cnt = nbv_atomic_load_int(&g_nbv_bf_memo_cnt);
+  for (int i = 0; i < cnt; ++i) {
+    const nbv_bf_memo_t *m = &g_nbv_bf_memos[i];
+    if (m->A == A && m->L == (uint32_t)L && m->t1_bits == t1_bits && m->t2_bits == t2_bits) return m;
+  }
+  nbv_bf_spin_lock();
+  cnt = nbv_atomic_load_int(&g_nbv_bf_memo_cnt);
+  for (int i = 0; i < cnt; ++i) {
+    const nbv_bf_memo_t *m = &g_nbv_bf_memos[i];
+    if (m->A == A && m->L == (uint32_t)L && m->t1_bits == t1_bits && m->t2_bits == t2_bits) {
+      nbv_bf_spin_unlock();
+      return m;
+    }
+  }
+  if (cnt >= NBV_BF_MEMO_MAX) { nbv_bf_spin_unlock(); return NULL; }
+  uint32_t n_bkt = 1U << (t1_bits + t2_bits);
+  uint32_t *comb = (uint32_t *)malloc((size_t)n_poss * sizeof(uint32_t));
+  uint32_t *head = (uint32_t *)calloc((size_t)n_bkt + 1U, sizeof(uint32_t));
+  uint32_t *cur  = (uint32_t *)malloc((size_t)n_bkt * sizeof(uint32_t));
+  uint32_t *q    = (uint32_t *)malloc((size_t)n_poss * sizeof(uint32_t));
+  if (!comb || !head || !cur || !q) {
+    free(comb); free(head); free(cur); free(q);
+    nbv_bf_spin_unlock();
+    return NULL;
+  }
+  nbv_bf_memo_job_t jobs[8];
+  nbv_thread_t tids[8];
+  uint32_t hc = nbv_get_cpu_count();
+  uint32_t nth = (n_poss >= 65536U && hc > 1U) ? (hc > 8U ? 8U : hc) : 1U;
+  uint32_t per_t = ((n_poss / nth) + 3U) & ~3U;
+  uint32_t cp = 0U, launched = 0U;
+  for (uint32_t t = 0U; t < nth && cp < n_poss; ++t) {
+    uint32_t ep = (t + 1U == nth || cp + per_t > n_poss) ? n_poss : (cp + per_t);
+    jobs[t].start_p = cp; jobs[t].end_p = ep;
+    jobs[t].A = A; jobs[t].L = L;
+    jobs[t].t1_bits = t1_bits; jobs[t].t2_bits = t2_bits;
+    jobs[t].comb_out = comb;
+    cp = ep; launched++;
+  }
+  if (launched == 1U) (void)nbv_bf_memo_worker(&jobs[0]);
+  else {
+    uint32_t ok_t = 0U;
+    for (uint32_t t = 0U; t < launched; ++t) {
+      if (nbv_thread_create(&tids[t], nbv_bf_memo_worker, &jobs[t]) == 0) ok_t++;
+      else (void)nbv_bf_memo_worker(&jobs[t]);
+    }
+    for (uint32_t t = 0U; t < ok_t; ++t) nbv_thread_join(tids[t]);
+  }
+  for (uint32_t p = 0U; p < n_poss; ++p) head[comb[p] + 1U]++;
+  for (uint32_t b = 1U; b <= n_bkt; ++b) head[b] += head[b - 1U];
+  memcpy(cur, head, (size_t)n_bkt * sizeof(uint32_t));
+  for (uint32_t p = 0U; p < n_poss; ++p) q[cur[comb[p]]++] = p;
+  free(cur);
+  free(comb);
+  nbv_bf_memo_t *slot = &g_nbv_bf_memos[cnt];
+  slot->A = A; slot->L = (uint32_t)L;
+  slot->t1_bits = t1_bits; slot->t2_bits = t2_bits;
+  slot->n_poss = n_poss; slot->n_buckets = n_bkt;
+  slot->head = head; slot->q = q;
+  nbv_atomic_store_int(&g_nbv_bf_memo_cnt, cnt + 1);
+  nbv_bf_spin_unlock();
+  return slot;
+}
+
 static size_t nbv_sha256_dyadic_bf_core_encode(const uint8_t *src, size_t len, uint32_t max_budget,
                                                uint8_t *out_buf, size_t out_cap) {
   if (!src || len < 16U || out_cap < 32U) return 0U;
@@ -2326,6 +2555,16 @@ static size_t nbv_sha256_dyadic_bf_core_encode(const uint8_t *src, size_t len, u
   memset(sym_to_d, 0xFF, sizeof(sym_to_d));
   for (uint32_t d = 0U; d < A; ++d) sym_to_d[sym[d]] = (uint8_t)d;
 
+  /* Fast canonical (0..A-1) memoized lookup when sym[0..A-1] is some permutation of 0..A-1:
+   * Canonicalize sym[] in sorted order 0..A-1 whenever max(sym) < A so memoized CSR table hits in O(1)! */
+  int is_canon_set = 1;
+  for (uint32_t d = 0U; d < A; ++d) {
+    if (sym[d] >= A) { is_canon_set = 0; break; }
+  }
+  if (is_canon_set) {
+    for (uint32_t d = 0U; d < A; ++d) { sym[d] = (uint8_t)d; sym_to_d[d] = (uint8_t)d; }
+  }
+
   size_t L = 2U;
   uint32_t n_poss = A * A;
   if (n_poss > max_budget) return 0U;
@@ -2339,6 +2578,7 @@ static size_t nbv_sha256_dyadic_bf_core_encode(const uint8_t *src, size_t len, u
 
   unsigned int t1_bits = 8U, t2_bits = 8U;
   nbv_sha256_bf_pick_tbits(n_poss, &t1_bits, &t2_bits);
+  const nbv_bf_memo_t *memo = is_canon_set ? nbv_get_or_build_bf_memo(A, L, n_poss, t1_bits, t2_bits) : NULL;
 
   uint32_t *p_true    = (uint32_t *)malloc(n_chunks * sizeof(uint32_t));
   uint32_t *chunk_uid = (uint32_t *)malloc(n_chunks * sizeof(uint32_t));
@@ -2381,74 +2621,88 @@ static size_t nbv_sha256_dyadic_bf_core_encode(const uint8_t *src, size_t len, u
     h1_top[i] = (uint8_t)(h1 >> 8U);
     h2_top[i] = (uint8_t)(h2 >> 8U);
     want_h1_bits[h1 >> 3U] |= (uint8_t)(1U << (h1 & 7U));
-    chunk_uid[i] = nbv_bf_ht_intern(ht_keys, ht_vals, ht_mask, (h1 << t2_bits) | h2, &n_uniq);
+    chunk_uid[i] = memo ? ((h1 << t2_bits) | h2)
+                        : nbv_bf_ht_intern(ht_keys, ht_vals, ht_mask, (h1 << t2_bits) | h2, &n_uniq);
   }
 
-  nbv_bf_enc_job_t jobs[16];
-  nbv_thread_t tids[16];
-  memset(jobs, 0, sizeof(jobs));
-  uint32_t nth = 1U;
-  if (n_poss >= 131072U && nbv_atomic_load_int(&g_nbv_in_worker_pool) == 0) {
-    uint32_t hc = nbv_get_cpu_count();
-    nth = (hc > 8U) ? 8U : (hc > 1U ? hc : 1U);
-  }
-  uint32_t per_t = ((n_poss / nth) + 3U) & ~3U;
-  uint32_t cur_p = 0U, launched = 0U;
-  for (uint32_t t = 0U; t < nth && cur_p < n_poss; ++t) {
-    uint32_t end_p = (t + 1U == nth || cur_p + per_t > n_poss) ? n_poss : (cur_p + per_t);
-    jobs[t].start_p = cur_p; jobs[t].end_p = end_p;
-    jobs[t].A = A; jobs[t].L = L;
-    jobs[t].t1_bits = t1_bits; jobs[t].t2_bits = t2_bits;
-    memcpy(jobs[t].sym, sym, 16U);
-    jobs[t].want_h1_bits = want_h1_bits;
-    jobs[t].ht_keys = ht_keys; jobs[t].ht_vals = ht_vals; jobs[t].ht_mask = ht_mask;
-    cur_p = end_p;
-    launched++;
-  }
-  if (launched == 1U) {
-    (void)nbv_bf_enc_worker(&jobs[0]);
+  uint32_t *coll_head_alloc = NULL;
+  uint32_t *coll_q_alloc    = NULL;
+  const uint32_t *coll_head = NULL;
+  const uint32_t *coll_q    = NULL;
+
+  if (memo) {
+    free(ht_keys); free(ht_vals);
+    coll_head = memo->head;
+    coll_q    = memo->q;
   } else {
-    uint32_t ok_t = 0U;
-    for (uint32_t t = 0U; t < launched; ++t) {
-      if (nbv_thread_create(&tids[t], nbv_bf_enc_worker, &jobs[t]) == 0) ok_t++;
-      else (void)nbv_bf_enc_worker(&jobs[t]);
+    nbv_bf_enc_job_t jobs[16];
+    nbv_thread_t tids[16];
+    memset(jobs, 0, sizeof(jobs));
+    uint32_t nth = 1U;
+    if (n_poss >= 131072U && nbv_atomic_load_int(&g_nbv_in_worker_pool) == 0) {
+      uint32_t hc = nbv_get_cpu_count();
+      nth = (hc > 8U) ? 8U : (hc > 1U ? hc : 1U);
     }
-    for (uint32_t t = 0U; t < ok_t; ++t) nbv_thread_join(tids[t]);
-  }
-  free(ht_keys); free(ht_vals);
+    uint32_t per_t = ((n_poss / nth) + 3U) & ~3U;
+    uint32_t cur_p = 0U, launched = 0U;
+    for (uint32_t t = 0U; t < nth && cur_p < n_poss; ++t) {
+      uint32_t end_p = (t + 1U == nth || cur_p + per_t > n_poss) ? n_poss : (cur_p + per_t);
+      jobs[t].start_p = cur_p; jobs[t].end_p = end_p;
+      jobs[t].A = A; jobs[t].L = L;
+      jobs[t].t1_bits = t1_bits; jobs[t].t2_bits = t2_bits;
+      memcpy(jobs[t].sym, sym, 16U);
+      jobs[t].want_h1_bits = want_h1_bits;
+      jobs[t].ht_keys = ht_keys; jobs[t].ht_vals = ht_vals; jobs[t].ht_mask = ht_mask;
+      cur_p = end_p;
+      launched++;
+    }
+    if (launched == 1U) {
+      (void)nbv_bf_enc_worker(&jobs[0]);
+    } else {
+      uint32_t ok_t = 0U;
+      for (uint32_t t = 0U; t < launched; ++t) {
+        if (nbv_thread_create(&tids[t], nbv_bf_enc_worker, &jobs[t]) == 0) ok_t++;
+        else (void)nbv_bf_enc_worker(&jobs[t]);
+      }
+      for (uint32_t t = 0U; t < ok_t; ++t) nbv_thread_join(tids[t]);
+    }
+    free(ht_keys); free(ht_vals);
 
-  size_t total_hits = 0U;
-  int hit_fail = 0;
-  for (uint32_t t = 0U; t < launched; ++t) {
-    if (jobs[t].alloc_fail) hit_fail = 1;
-    total_hits += jobs[t].hit_cnt;
-  }
-  uint32_t *coll_cnt  = (uint32_t *)calloc((size_t)n_uniq + 1U, sizeof(uint32_t));
-  uint32_t *coll_head = (uint32_t *)malloc(((size_t)n_uniq + 1U) * sizeof(uint32_t));
-  uint32_t *coll_q    = (uint32_t *)malloc((total_hits > 0U ? total_hits : 1U) * sizeof(uint32_t));
-  if (hit_fail || !coll_cnt || !coll_head || !coll_q) {
-    for (uint32_t t = 0U; t < launched; ++t) free(jobs[t].hits);
-    free(coll_cnt); free(coll_head); free(coll_q);
-    free(p_true); free(chunk_uid); free(h1_lo); free(h2_lo); free(h1_top); free(h2_top); free(k_cnt); free(dyadic_b);
-    return 0U;
-  }
-  for (uint32_t t = 0U; t < launched; ++t) {
-    for (size_t h = 0U; h < jobs[t].hit_cnt; ++h) coll_cnt[jobs[t].hits[h].uid]++;
-  }
-  uint32_t acc = 0U;
-  for (uint32_t u = 0U; u < n_uniq; ++u) {
-    coll_head[u] = acc;
-    acc += coll_cnt[u];
-    coll_cnt[u] = coll_head[u];
-  }
-  coll_head[n_uniq] = acc;
-  for (uint32_t t = 0U; t < launched; ++t) {
-    for (size_t h = 0U; h < jobs[t].hit_cnt; ++h) {
-      coll_q[coll_cnt[jobs[t].hits[h].uid]++] = jobs[t].hits[h].q;
+    size_t total_hits = 0U;
+    int hit_fail = 0;
+    for (uint32_t t = 0U; t < launched; ++t) {
+      if (jobs[t].alloc_fail) hit_fail = 1;
+      total_hits += jobs[t].hit_cnt;
     }
-    free(jobs[t].hits);
+    uint32_t *coll_cnt = (uint32_t *)calloc((size_t)n_uniq + 1U, sizeof(uint32_t));
+    coll_head_alloc    = (uint32_t *)malloc(((size_t)n_uniq + 1U) * sizeof(uint32_t));
+    coll_q_alloc       = (uint32_t *)malloc((total_hits > 0U ? total_hits : 1U) * sizeof(uint32_t));
+    if (hit_fail || !coll_cnt || !coll_head_alloc || !coll_q_alloc) {
+      for (uint32_t t = 0U; t < launched; ++t) free(jobs[t].hits);
+      free(coll_cnt); free(coll_head_alloc); free(coll_q_alloc);
+      free(p_true); free(chunk_uid); free(h1_lo); free(h2_lo); free(h1_top); free(h2_top); free(k_cnt); free(dyadic_b);
+      return 0U;
+    }
+    for (uint32_t t = 0U; t < launched; ++t) {
+      for (size_t h = 0U; h < jobs[t].hit_cnt; ++h) coll_cnt[jobs[t].hits[h].uid]++;
+    }
+    uint32_t acc = 0U;
+    for (uint32_t u = 0U; u < n_uniq; ++u) {
+      coll_head_alloc[u] = acc;
+      acc += coll_cnt[u];
+      coll_cnt[u] = coll_head_alloc[u];
+    }
+    coll_head_alloc[n_uniq] = acc;
+    for (uint32_t t = 0U; t < launched; ++t) {
+      for (size_t h = 0U; h < jobs[t].hit_cnt; ++h) {
+        coll_q_alloc[coll_cnt[jobs[t].hits[h].uid]++] = jobs[t].hits[h].q;
+      }
+      free(jobs[t].hits);
+    }
+    free(coll_cnt);
+    coll_head = coll_head_alloc;
+    coll_q    = coll_q_alloc;
   }
-  free(coll_cnt);
 
   uint8_t order[32];
   (void)nbv_dyadic_byte_order(L, order);
@@ -2464,7 +2718,7 @@ static size_t nbv_sha256_dyadic_bf_core_encode(const uint8_t *src, size_t len, u
     uint32_t stack_q[64];
     uint32_t *rem_q = (n_other <= 64U) ? stack_q : (uint32_t *)malloc((size_t)n_other * sizeof(uint32_t));
     if (!rem_q) {
-      free(coll_head); free(coll_q); free(p_true); free(chunk_uid);
+      free(coll_head_alloc); free(coll_q_alloc); free(p_true); free(chunk_uid);
       free(h1_lo); free(h2_lo); free(h1_top); free(h2_top); free(k_cnt); free(dyadic_b);
       return 0U;
     }
@@ -2489,7 +2743,7 @@ static size_t nbv_sha256_dyadic_bf_core_encode(const uint8_t *src, size_t len, u
     if (rem_q != stack_q) free(rem_q);
     k_cnt[i] = (uint8_t)k;
   }
-  free(coll_head); free(coll_q); free(p_true); free(chunk_uid);
+  free(coll_head_alloc); free(coll_q_alloc); free(p_true); free(chunk_uid);
 
   size_t op = 0U;
   if (op + 8U + A + rem + 16U > out_cap) {
@@ -2905,13 +3159,14 @@ static void nbv_morton8x8_permute(const uint8_t *src, uint8_t *dst, size_t len,
   }
 }
 
-static size_t nbv_sha256_dyadic_bf_encode_2d(const uint8_t *in_buf, size_t in_len,
-                                             uint32_t width, uint32_t height, uint32_t budget,
-                                             uint8_t *out_buf, size_t out_cap) {
+static size_t nbv_sha256_dyadic_bf_encode_2d_lim(const uint8_t *in_buf, size_t in_len,
+                                                 uint32_t width, uint32_t height, uint32_t budget,
+                                                 size_t target_best,
+                                                 uint8_t *out_buf, size_t out_cap) {
   if (!in_buf || in_len < 32U || out_cap < 48U) return 0U;
   if (budget < NBV_SHABF_MIN_BUDGET) budget = NBV_SHABF_MIN_BUDGET;
   if (budget > NBV_SHABF_MAX_BUDGET) budget = NBV_SHABF_MAX_BUDGET;
-  size_t best_len = in_len;
+  size_t best_len = (target_best > 0U && target_best < in_len) ? target_best : in_len;
 
   uint8_t *tmp = (uint8_t *)malloc(out_cap);
   if (!tmp) return 0U;
@@ -2937,8 +3192,8 @@ static size_t nbv_sha256_dyadic_bf_encode_2d(const uint8_t *in_buf, size_t in_le
         memcpy(out_buf, tmp, 2U + cm0);
         best_len = 2U + cm0;
       }
-      /* Sub-variant 1: Morton Z-order + delta + planar Base-16 nibbles (0 escape bytes on arbitrary 256-value frames!) */
-      if (in_len <= (2U << 20U)) {
+      /* Sub-variant 1: Morton Z-order + delta + planar Base-16 nibbles (requires budget >= 16^6 or <16 active nibbles when best_len <= in_len) */
+      if (in_len <= (2U << 20U) && (budget >= 16777216U || in_len <= 16384U)) {
         uint8_t *mdel_nibs = (uint8_t *)malloc(in_len * 2U);
         if (mdel_nibs) {
           uint8_t prev = 0U;
@@ -2962,13 +3217,14 @@ static size_t nbv_sha256_dyadic_bf_encode_2d(const uint8_t *in_buf, size_t in_le
     }
   }
 
-  /* Submodes 1..3: Order-2 Adaptive MTF + clamped radix (A=2, 4, 8) + escape subplane */
+  /* Submodes 1..3: Order-2 Adaptive MTF + clamped radix (A=2, 4, 8) + pre-pruned escape subplane */
   {
     uint8_t (*mtf)[256] = (uint8_t (*)[256])malloc(256U * 256U);
     uint8_t *rks        = (uint8_t *)malloc(in_len);
     uint8_t *clamped    = (uint8_t *)malloc(in_len);
     uint8_t *esc        = (uint8_t *)malloc(in_len);
-    if (mtf && rks && clamped && esc) {
+    uint8_t *esc_pk     = (uint8_t *)malloc(in_len + 64U);
+    if (mtf && rks && clamped && esc && esc_pk) {
       for (int ctx = 0; ctx < 256; ++ctx) {
         for (int s = 0; s < 256; ++s) mtf[ctx][s] = (uint8_t)s;
       }
@@ -2995,27 +3251,26 @@ static size_t nbv_sha256_dyadic_bf_encode_2d(const uint8_t *in_buf, size_t in_le
         size_t op = 0U;
         tmp[op++] = (uint8_t)(cm + 1);
         op += put_uvarint(tmp + op, (uint64_t)n_esc);
+        size_t se = 0U;
+        if (n_esc > 0U) {
+          if (n_esc >= best_len * 2U) continue;
+          se = nbv_pack_basic_subplane(esc, n_esc, esc_pk, in_len + 64U, 1);
+          if (se == 0U || op + se + 16U >= best_len) continue;
+        }
         size_t cc = nbv_sha256_dyadic_bf_core_encode(clamped, in_len, budget, tmp + op, out_cap - op);
-        if (cc > 0U) {
+        if (cc > 0U && op + cc + se < best_len && op + cc + se <= out_cap) {
           op += cc;
-          int eok = 1;
-          if (n_esc > 0U) {
-            size_t se = nbv_pack_basic_subplane(esc, n_esc, tmp + op, out_cap - op, 1);
-            if (se == 0U) eok = 0;
-            else op += se;
-          }
-          if (eok && op < best_len) {
-            memcpy(out_buf, tmp, op);
-            best_len = op;
-          }
+          if (se > 0U) { memcpy(tmp + op, esc_pk, se); op += se; }
+          memcpy(out_buf, tmp, op);
+          best_len = op;
         }
       }
     }
-    free(mtf); free(rks); free(clamped); free(esc);
+    free(mtf); free(rks); free(clamped); free(esc); free(esc_pk);
   }
 
   /* Submode 4: Planar zero-escape Base-16 nibble split */
-  if (in_len <= (2U << 20U)) {
+  if (in_len <= (2U << 20U) && (budget >= 16777216U || in_len <= 16384U)) {
     uint8_t *nibs = (uint8_t *)malloc(in_len * 2U);
     if (nibs) {
       for (size_t i = 0U; i < in_len; ++i) {
@@ -3033,7 +3288,13 @@ static size_t nbv_sha256_dyadic_bf_encode_2d(const uint8_t *in_buf, size_t in_le
   }
 
   free(tmp);
-  return (best_len < in_len) ? best_len : 0U;
+  return (best_len < ((target_best > 0U && target_best < in_len) ? target_best : in_len)) ? best_len : 0U;
+}
+
+static size_t nbv_sha256_dyadic_bf_encode_2d(const uint8_t *in_buf, size_t in_len,
+                                             uint32_t width, uint32_t height, uint32_t budget,
+                                             uint8_t *out_buf, size_t out_cap) {
+  return nbv_sha256_dyadic_bf_encode_2d_lim(in_buf, in_len, width, height, budget, in_len, out_buf, out_cap);
 }
 
 static int nbv_sha256_dyadic_bf_decode_2d_safe(const uint8_t *in_buf, size_t in_len,
@@ -4107,7 +4368,7 @@ static size_t nbv_pack_plane_tournament(const uint8_t *src, size_t len,
     if (!already_dense && !pure_noise_no_flag) {
       uint32_t budget = (level <= 4) ? 16384U : ((level <= 6) ? 65536U : ((level <= 8) ? 131072U : 524288U));
       if (enable_shabf > 1) budget = (uint32_t)enable_shabf;
-      size_t c = nbv_sha256_dyadic_bf_encode_2d(src, len, width, height, budget, cand, len);
+      size_t c = nbv_sha256_dyadic_bf_encode_2d_lim(src, len, width, height, budget, best_clen, cand, len);
       if (c > 0U && c < best_clen) { memcpy(best_buf, cand, c); best_clen = c; best_mode = NBV_ENT_SHA256_DYAD; }
     }
   }
@@ -6614,9 +6875,9 @@ static NBV_NOINLINE void nbv_fit_best_primitive_cfl(const uint8_t *src, uint32_t
 
   /* 1. INTER_MV: Hierarchical Diamond + Half-Pel Refinement Motion Vector Search */
   if (ref_plane) {
-    /* Fast stationary thermal-noise lock: when 0-byte INTER_SKIP already matches within <= 0.5 LSB/px at level <= 6,
+    /* Fast stationary thermal-noise lock: when 0-byte INTER_SKIP already matches within <= 0.5 LSB/px on >= 64px blocks,
      * 3-byte INTER_MV (+24 param bits) and intra primitives cannot beat 0-byte temporal skip! */
-    if (level <= 6 && best_out->type == NBV_PRIM_INTER_SKIP &&
+    if (npix >= 64U && best_out->type == NBV_PRIM_INTER_SKIP &&
         (uint64_t)(*best_l1_out) * 2ULL <= (uint64_t)npix) return;
 
     int32_t best_dx = 0, best_dy = 0;
@@ -10220,8 +10481,9 @@ static uint64_t nbv_qt_solve_node(nbv_qt_build_t *qb, uint32_t x0, uint32_t y0, 
   nbv_prim_t sec_pr;
   memset(&sec_pr, 0, sizeof(sec_pr));
   int hd_fast_gate = nbv_make_effort_policy(qb->pw, qb->ph, qb->level).is_hd_fast;
-  uint32_t min_stack_dim = hd_fast_gate ? 16U : 8U;
-  if (err_l1 > 0U && qb->level >= 5 && bw >= min_stack_dim && bh >= min_stack_dim &&
+  int is_hd_plane = ((size_t)qb->pw * (size_t)qb->ph >= 518400U) ? 1 : 0;
+  uint32_t min_stack_dim = (hd_fast_gate || is_hd_plane) ? 16U : 8U;
+  if (err_l1 > (is_hd_plane ? (bw * bh * 2U) : 0U) && qb->level >= 5 && bw >= min_stack_dim && bh >= min_stack_dim &&
       (!hd_fast_gate || (err_l1 > bw * bh * 3U && err_l1 <= bw * bh * 24U))) {
     if (nbv_try_fit_stacked_blank(qb->src + (size_t)y0 * qb->pw + x0, qb->pw,
                                   x0, y0, bw, bh, qb->ref, qb->src, qb->base_v0, qb->luma_sub,
@@ -10247,9 +10509,9 @@ static uint64_t nbv_qt_solve_node(nbv_qt_build_t *qb, uint32_t x0, uint32_t y0, 
   uint32_t h = S >> 1U;
 
   /* Evaluate Anisotropic 2-Leaf Rectangular HV Splits (Sx(S/2) and (S/2)xS) on structured in-plane blocks */
-  uint32_t min_hv_s = (qb->level >= 7) ? 8U : (hd_fast_gate ? 32U : 16U);
+  uint32_t min_hv_s = is_hd_plane ? 16U : ((qb->level >= 7) ? 8U : (hd_fast_gate ? 32U : 16U));
   int has_hv = (qb->level >= 4 && bw == S && bh == S && S >= min_hv_s && err_l1 <= bw * bh * 38U &&
-                (!hd_fast_gate || err_l1 > bw * bh * 2U));
+                (!(hd_fast_gate || is_hd_plane) || err_l1 > bw * bh * 2U));
   uint64_t rd_hsplit = UINT64_MAX, rd_vsplit = UINT64_MAX;
   nbv_prim_t pr_top, pr_bot, pr_lft, pr_rgt;
   uint32_t l1_top = UINT32_MAX, l1_bot = UINT32_MAX, l1_lft = UINT32_MAX, l1_rgt = UINT32_MAX;
@@ -10702,7 +10964,7 @@ static size_t nbv_encode_plane_scene_gran_cfl(const uint8_t *src_plane, const ui
     int max_rm = (level <= 2) ? 2 : NBV_RES_COUNT;
     uint32_t rw = (expected_res == np) ? pw : 32U;
     uint32_t rh = (expected_res == np) ? ph : (uint32_t)(expected_res / 32U);
-    int screen_lvl = (expected_res >= 65536U && level <= 6) ? 2 : level;
+    int screen_lvl = (expected_res >= 65536U) ? 3 : level;
     for (int rm = 0; rm < max_rm; ++rm) {
       size_t got = nbv_extract_residuals_for_mode((uint8_t)rm, src_plane, V, pw, ph, qb.leaves, qb.leaf_len, cand_res_raw);
       if (got != expected_res) continue;
@@ -10823,9 +11085,9 @@ static size_t nbv_encode_plane_scene_cfl(const uint8_t *src_plane, const uint8_t
   if (len_best == 0U) { free(osc_best); return 0U; }
 
   int want_cfl  = (plane_allow_outline && level >= 3 && luma_sub && luma_osc && luma_osc->n_regions > 0U);
-  int skip_hd_p_alt = ep.is_hd_fast;
+  int skip_hd_p_alt = ep.is_hd_fast || (ref_plane != NULL && (size_t)pw * (size_t)ph >= 518400U && len_best * 10U <= (size_t)pw * (size_t)ph);
   int want_nool = (level >= 4 && !skip_hd_p_alt);
-  int want_crse = (level >= 7 && pw >= 32U && ph >= 32U);
+  int want_crse = (level >= 7 && pw >= 32U && ph >= 32U && !skip_hd_p_alt);
   uint8_t *alt_buf = (want_cfl || want_nool || want_crse) ? (uint8_t *)malloc(out_cap) : NULL;
 
   /* Exact-Byte-Cost Stage-A Co-Geometric Chroma-from-Luma Tournament (outline_tag == 3) */
@@ -12488,7 +12750,8 @@ enum {
   NBV_SRC_BMP     = 3,
   NBV_SRC_DIR_SEQ = 4,
   NBV_SRC_RAW     = 5,
-  NBV_SRC_FFMPEG  = 6
+  NBV_SRC_FFMPEG  = 6,
+  NBV_SRC_DIR_VID = 7
 };
 
 static inline uint16_t read_le16(const uint8_t *p) {
@@ -13021,6 +13284,66 @@ static int nbv_list_image_dir(const char *dir_path, char ***files_out, size_t *c
   return 1;
 }
 
+static int nbv_is_video_ext(const char *ext) {
+  return nbv_str_ieq(ext, "mp4") || nbv_str_ieq(ext, "mkv") ||
+         nbv_str_ieq(ext, "webm") || nbv_str_ieq(ext, "mov") ||
+         nbv_str_ieq(ext, "avi") || nbv_str_ieq(ext, "m4v") ||
+         nbv_str_ieq(ext, "ts")  || nbv_str_ieq(ext, "y4m");
+}
+
+static int nbv_list_video_dir(const char *dir_path, char ***files_out, size_t *count_out) {
+  char **list = NULL;
+  size_t n = 0U, cap = 0U;
+#if defined(_WIN32)
+  char pat[1024];
+  snprintf(pat, sizeof(pat), "%s\\*", dir_path);
+  WIN32_FIND_DATAA fd;
+  HANDLE hf = FindFirstFileA(pat, &fd);
+  if (hf == INVALID_HANDLE_VALUE) return 0;
+  do {
+    if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+    if (!nbv_is_video_ext(nbv_path_ext(fd.cFileName))) continue;
+    size_t fl = strlen(dir_path) + strlen(fd.cFileName) + 4U;
+    char *full = (char *)malloc(fl);
+    if (!full) continue;
+    snprintf(full, fl, "%s\\%s", dir_path, fd.cFileName);
+    if (n >= cap) {
+      size_t nc = (cap == 0U) ? 64U : (cap * 2U);
+      char **nl = (char **)realloc(list, nc * sizeof(char *));
+      if (!nl) { free(full); break; }
+      list = nl; cap = nc;
+    }
+    list[n++] = full;
+  } while (FindNextFileA(hf, &fd));
+  FindClose(hf);
+#else
+  DIR *dp = opendir(dir_path);
+  if (!dp) return 0;
+  struct dirent *de;
+  while ((de = readdir(dp)) != NULL) {
+    if (de->d_name[0] == '.') continue;
+    if (!nbv_is_video_ext(nbv_path_ext(de->d_name))) continue;
+    size_t fl = strlen(dir_path) + strlen(de->d_name) + 4U;
+    char *full = (char *)malloc(fl);
+    if (!full) continue;
+    snprintf(full, fl, "%s/%s", dir_path, de->d_name);
+    if (n >= cap) {
+      size_t nc = (cap == 0U) ? 64U : (cap * 2U);
+      char **nl = (char **)realloc(list, nc * sizeof(char *));
+      if (!nl) { free(full); break; }
+      list = nl; cap = nc;
+    }
+    list[n++] = full;
+  }
+  closedir(dp);
+#endif
+  if (n == 0U) { free(list); return 0; }
+  qsort(list, n, sizeof(char *), nbv_cstr_cmp);
+  *files_out = list;
+  *count_out = n;
+  return 1;
+}
+
 typedef struct {
   uint8_t   src_type;
   uint32_t  width, height;
@@ -13029,6 +13352,8 @@ typedef struct {
   uint32_t  est_frames;
   FILE     *fp;
   int       is_pipe;
+  int       is_stdin;
+  int       no_meta;
   uint8_t  *stream_meta;
   size_t    stream_meta_len;
   char    **dir_files;
@@ -13042,7 +13367,7 @@ static void nbv_media_reader_close(nbv_media_reader_t *mr) {
   if (!mr) return;
   if (mr->fp) {
     if (mr->is_pipe) (void)nbv_pclose(mr->fp);
-    else fclose(mr->fp);
+    else if (!mr->is_stdin) fclose(mr->fp);
   }
   if (mr->dir_files) {
     for (size_t i = 0U; i < mr->dir_count; ++i) free(mr->dir_files[i]);
@@ -13101,32 +13426,103 @@ static int nbv_write_raw_packed_or_planar(FILE *fp, const nbv_raw_frame_t *f) {
   return 1;
 }
 
+static FILE *nbv_open_dir_vid_pipe(const char *fpath, uint32_t W, uint32_t H, uint8_t pfmt) {
+  char ffmpeg_bin[512];
+  if (!nbv_find_tool_bin("ffmpeg", "NBV_FFMPEG", ffmpeg_bin, sizeof(ffmpeg_bin))) return NULL;
+  char q_ffmpeg[600], q_in[1024];
+  nbv_shell_quote(ffmpeg_bin, q_ffmpeg, sizeof(q_ffmpeg));
+  nbv_shell_quote(fpath,      q_in,     sizeof(q_in));
+  char *pcmd = (char *)malloc(4096U);
+  if (!pcmd) return NULL;
+  snprintf(pcmd, 4096U,
+           "%s -nostdin -v error -i %s -an -sn -dn -map_metadata -1 -vf scale=%u:%u -f rawvideo -pix_fmt %s -",
+           q_ffmpeg, q_in, W, H, nbv_ffmpeg_pix_name(pfmt));
+  FILE *vp = nbv_popen_read(pcmd);
+  free(pcmd);
+  return vp;
+}
+
 static int nbv_media_reader_open(nbv_media_reader_t *mr, const char *path,
                                  uint32_t raw_w, uint32_t raw_h, int req_pix_fmt,
-                                 uint32_t req_fps_n, uint32_t req_fps_d, int no_audio,
+                                 uint32_t req_fps_n, uint32_t req_fps_d, int no_audio, int no_meta,
                                  uint32_t frame_start, uint32_t frame_count) {
   memset(mr, 0, sizeof(*mr));
   mr->fps_num = (req_fps_n > 0U) ? req_fps_n : 30U;
   mr->fps_den = (req_fps_d > 0U) ? req_fps_d : 1U;
+  mr->no_meta = no_meta;
+
+  if (strcmp(path, "-") == 0) {
+#if defined(_WIN32)
+    _setmode(_fileno(stdin), _O_BINARY);
+#endif
+    if (raw_w > 0U && raw_h > 0U) {
+      mr->src_type = NBV_SRC_RAW;
+      mr->width    = raw_w;
+      mr->height   = raw_h;
+      mr->pix_fmt  = (req_pix_fmt >= 0 && req_pix_fmt < NBV_PIX_COUNT) ? (uint8_t)req_pix_fmt : NBV_PIX_RGB24;
+      mr->fp       = stdin;
+      mr->is_stdin = 1;
+      return 1;
+    }
+    char hline[1024];
+    if (!fgets(hline, (int)sizeof(hline), stdin)) return 0;
+    if (strncmp(hline, "YUV4MPEG2 ", 10U) != 0 ||
+        !nbv_parse_y4m_header(hline, &mr->width, &mr->height, &mr->fps_num, &mr->fps_den, &mr->pix_fmt)) {
+      return 0;
+    }
+    if (!no_meta) {
+      size_t hl = strlen(hline);
+      mr->stream_meta = (uint8_t *)malloc(hl);
+      if (!mr->stream_meta) return 0;
+      memcpy(mr->stream_meta, hline, hl);
+      mr->stream_meta_len = hl;
+    }
+    mr->src_type = NBV_SRC_Y4M;
+    mr->fp       = stdin;
+    mr->is_stdin = 1;
+    return 1;
+  }
 
   if (nbv_is_dir(path)) {
-    if (!nbv_list_image_dir(path, &mr->dir_files, &mr->dir_count)) return 0;
-    nbv_raw_frame_t probe;
-    memset(&probe, 0, sizeof(probe));
-    const char *e0 = nbv_path_ext(mr->dir_files[0]);
-    int ok = 0;
-    if (nbv_str_ieq(e0, "bmp")) ok = nbv_read_bmp_file(mr->dir_files[0], &probe);
-    else {
-      FILE *pf = fopen(mr->dir_files[0], "rb");
-      if (pf) { ok = nbv_read_pnm_frame(pf, &probe); fclose(pf); }
+    if (nbv_list_image_dir(path, &mr->dir_files, &mr->dir_count)) {
+      nbv_raw_frame_t probe;
+      memset(&probe, 0, sizeof(probe));
+      const char *e0 = nbv_path_ext(mr->dir_files[0]);
+      int ok = 0;
+      if (nbv_str_ieq(e0, "bmp")) ok = nbv_read_bmp_file(mr->dir_files[0], &probe);
+      else {
+        FILE *pf = fopen(mr->dir_files[0], "rb");
+        if (pf) { ok = nbv_read_pnm_frame(pf, &probe); fclose(pf); }
+      }
+      if (!ok) { nbv_media_reader_close(mr); return 0; }
+      mr->src_type   = NBV_SRC_DIR_SEQ;
+      mr->width      = probe.width;
+      mr->height     = probe.height;
+      mr->pix_fmt    = probe.pix_fmt;
+      mr->est_frames = (uint32_t)mr->dir_count;
+      nbv_frame_free(&probe);
+      return 1;
     }
-    if (!ok) { nbv_media_reader_close(mr); return 0; }
-    mr->src_type   = NBV_SRC_DIR_SEQ;
-    mr->width      = probe.width;
-    mr->height     = probe.height;
-    mr->pix_fmt    = probe.pix_fmt;
-    mr->est_frames = (uint32_t)mr->dir_count;
-    nbv_frame_free(&probe);
+    /* Multi-video directory concatenation: probe first video & stream sorted files sequentially */
+    if (!nbv_list_video_dir(path, &mr->dir_files, &mr->dir_count)) return 0;
+    nbv_media_reader_t sub;
+    if (!nbv_media_reader_open(&sub, mr->dir_files[0], raw_w, raw_h, req_pix_fmt,
+                               req_fps_n, req_fps_d, 1, 1, 0U, 1U)) {
+      nbv_media_reader_close(mr);
+      return 0;
+    }
+    mr->width    = (raw_w > 0U) ? raw_w : sub.width;
+    mr->height   = (raw_h > 0U) ? raw_h : sub.height;
+    mr->pix_fmt  = sub.pix_fmt;
+    mr->fps_num  = sub.fps_num;
+    mr->fps_den  = sub.fps_den;
+    nbv_media_reader_close(&sub);
+    mr->src_type = NBV_SRC_DIR_VID;
+    mr->dir_idx  = 0U;
+    mr->fp       = nbv_open_dir_vid_pipe(mr->dir_files[0], mr->width, mr->height, mr->pix_fmt);
+    if (!mr->fp) { nbv_media_reader_close(mr); return 0; }
+    mr->is_pipe  = 1;
+    mr->dir_idx  = 1U;
     return 1;
   }
 
@@ -13144,11 +13540,13 @@ static int nbv_media_reader_open(nbv_media_reader_t *mr, const char *path,
       fclose(fp);
       return 0;
     }
-    size_t hl = strlen(hline);
-    mr->stream_meta = (uint8_t *)malloc(hl);
-    if (!mr->stream_meta) { fclose(fp); return 0; }
-    memcpy(mr->stream_meta, hline, hl);
-    mr->stream_meta_len = hl;
+    if (!no_meta) {
+      size_t hl = strlen(hline);
+      mr->stream_meta = (uint8_t *)malloc(hl);
+      if (!mr->stream_meta) { fclose(fp); return 0; }
+      memcpy(mr->stream_meta, hline, hl);
+      mr->stream_meta_len = hl;
+    }
     mr->src_type = NBV_SRC_Y4M;
     mr->fp       = fp;
     /* Estimate frame count from file size */
@@ -13362,7 +13760,7 @@ static int nbv_media_reader_next(nbv_media_reader_t *mr, nbv_raw_frame_t *out) {
     if (!fgets(fline, (int)sizeof(fline), mr->fp)) return 0;
     if (strncmp(fline, "FRAME", 5) != 0) return 0;
     if (!nbv_frame_alloc(out, mr->width, mr->height, mr->pix_fmt)) return 0;
-    if (strcmp(fline, "FRAME\n") != 0) {
+    if (!mr->no_meta && strcmp(fline, "FRAME\n") != 0) {
       size_t fl = strlen(fline);
       out->extra_hdr = (uint8_t *)malloc(fl);
       if (out->extra_hdr) {
@@ -13404,6 +13802,26 @@ static int nbv_media_reader_next(nbv_media_reader_t *mr, nbv_raw_frame_t *out) {
       return 0;
     }
     return 1;
+  }
+
+  if (mr->src_type == NBV_SRC_DIR_VID) {
+    while (mr->fp) {
+      if (nbv_read_raw_packed_or_planar(mr->fp, out, mr->width, mr->height, mr->pix_fmt)) {
+        return 1;
+      }
+      (void)nbv_pclose(mr->fp);
+      mr->fp = NULL;
+      mr->is_pipe = 0;
+      while (mr->dir_idx < mr->dir_count) {
+        const char *next_f = mr->dir_files[mr->dir_idx++];
+        mr->fp = nbv_open_dir_vid_pipe(next_f, mr->width, mr->height, mr->pix_fmt);
+        if (mr->fp) {
+          mr->is_pipe = 1;
+          break;
+        }
+      }
+    }
+    return 0;
   }
 
   if (mr->src_type == NBV_SRC_RAW || mr->src_type == NBV_SRC_FFMPEG) {
@@ -13689,6 +14107,8 @@ typedef struct {
   int         quiet;
   int         verbose;
   int         no_audio;
+  int         no_meta;
+  int         append;
   uint32_t    raw_w, raw_h;
   int         req_pix_fmt;      /* -1 = auto */
   uint32_t    req_fps_n, req_fps_d;
@@ -14051,6 +14471,7 @@ typedef struct {
   uint8_t              **pkts;
   size_t                *pkt_lens;
   nbv_frame_stats_t     *stats;
+  int                    is_partial_resume;
   volatile int           next_slot;
   volatile int           any_fail;
 } nbv_gop_pool_t;
@@ -14065,8 +14486,13 @@ static void *nbv_gop_enc_worker(void *arg) {
     const nbv_raw_frame_t *cur = &gp->frames[i];
     const nbv_raw_frame_t *refs[NBV_MAX_REF_SLOTS];
     nbv_gop_fill_refs_from_batch(gp->frames, (uint32_t)i, refs);
-    const nbv_cdc_ring_t  *cring = (i > 0 && gp->cdc_ring) ? gp->cdc_ring : NULL;
-    uint64_t               cmax  = (i > 0 && gp->cdc_tail_at) ? gp->cdc_tail_at[i] : 0ULL;
+    if (gp->is_partial_resume) {
+      /* Transitional mid-GOP append batch: slot 1 (idx_key) & slot 3 (idx_mile) may point to previous file */
+      refs[1] = NULL;
+      refs[3] = NULL;
+    }
+    const nbv_cdc_ring_t  *cring = (!gp->is_partial_resume && i > 0 && gp->cdc_ring) ? gp->cdc_ring : NULL;
+    uint64_t               cmax  = (!gp->is_partial_resume && i > 0 && gp->cdc_tail_at) ? gp->cdc_tail_at[i] : 0ULL;
 
     size_t len = nbv_encode_frame_multiref(cur, (i > 0) ? refs : NULL, cring, cmax,
                                            gp->base_frame_idx + (uint32_t)i,
@@ -14081,10 +14507,59 @@ static void *nbv_gop_enc_worker(void *arg) {
   return NULL;
 }
 
+#if !defined(__wasm__)
+static volatile sig_atomic_t g_nbv_stop_sig = 0;
+static void nbv_on_stop_sig(int sig) { (void)sig; g_nbv_stop_sig = 1; }
+#else
+static volatile int g_nbv_stop_sig = 0;
+#endif
+
+static int nbv_disk_free_below_reserve(const char *out_path, uint64_t min_free_bytes) {
+#if !defined(_WIN32) && !defined(__wasm__)
+  struct statvfs sv;
+  if (statvfs(out_path, &sv) == 0) {
+    uint64_t avail = (uint64_t)sv.f_bavail * (uint64_t)sv.f_frsize;
+    if (avail < min_free_bytes) return 1;
+  }
+#else
+  (void)out_path; (void)min_free_bytes;
+#endif
+  return 0;
+}
+
+static int nbv_fseek64(FILE *fp, uint64_t off, int whence) {
+#if defined(_WIN32)
+  return _fseeki64(fp, (__int64)off, whence);
+#else
+  return fseeko(fp, (off_t)off, whence);
+#endif
+}
+
+static int64_t nbv_ftell64(FILE *fp) {
+#if defined(_WIN32)
+  return (int64_t)_ftelli64(fp);
+#else
+  return (int64_t)ftello(fp);
+#endif
+}
+
+static int nbv_ftrunc64(FILE *fp, uint64_t sz) {
+  fflush(fp);
+#if defined(_WIN32)
+  return _chsize_s(_fileno(fp), (__int64)sz);
+#else
+  return ftruncate(fileno(fp), (off_t)sz);
+#endif
+}
+
+static int nbv_read_archive_header_and_index_ex(FILE *fp, nbv_archive_info_t *ai, int decode_audio);
+static void nbv_archive_info_free(nbv_archive_info_t *ai);
+
 static int nbv_compress_media(const char *in_path, const char *out_path, const nbv_cli_opts_t *opts) {
   if (!in_path || !out_path || !opts) return 1;
-  if (!opts->force && nbv_file_exists(out_path)) {
-    if (!opts->quiet) fprintf(stderr, "neobyterv: output '%s' already exists (use -f to overwrite)\n", out_path);
+  int do_append = (opts->append && nbv_file_exists(out_path)) ? 1 : 0;
+  if (!do_append && !opts->force && nbv_file_exists(out_path)) {
+    if (!opts->quiet) fprintf(stderr, "neobyterv: output '%s' already exists (use -f to overwrite or -r to append)\n", out_path);
     return 1;
   }
 
@@ -14092,55 +14567,126 @@ static int nbv_compress_media(const char *in_path, const char *out_path, const n
   if (opts->sha_bf) enable_shabf = (opts->sha_bf_budget >= 8192U) ? (int)opts->sha_bf_budget : 1;
   else if (opts->level >= 8) enable_shabf = 1;
 
-  nbv_media_reader_t mr;
-  if (!nbv_media_reader_open(&mr, in_path, opts->raw_w, opts->raw_h, opts->req_pix_fmt,
-                             opts->req_fps_n, opts->req_fps_d, opts->no_audio,
-                             opts->frame_start, opts->frame_count)) {
-    if (!opts->quiet) fprintf(stderr, "neobyterv: failed to open input media '%s'\n", in_path);
-    return 1;
-  }
-
-  FILE *out_fp = fopen(out_path, "wb");
-  if (!out_fp) {
-    if (!opts->quiet) fprintf(stderr, "neobyterv: cannot open '%s' for writing\n", out_path);
-    nbv_media_reader_close(&mr);
-    return 1;
-  }
-
+  FILE *out_fp = NULL;
   uint32_t gop = (opts->gop >= 1U && opts->gop <= 256U) ? opts->gop : 16U;
-  uint8_t flags = (mr.audio_blob && mr.audio_blob_len > 0U) ? 1U : 0U;
-
-  uint8_t fhdr[NBV_FILE_HDR_FIXED];
-  nbv_build_nbv1_header(fhdr, mr.pix_fmt, mr.src_type, flags, mr.width, mr.height,
-                        mr.fps_num, mr.fps_den, gop, mr.stream_meta, mr.stream_meta_len);
-
   uint64_t out_pos = 0ULL;
-  if (fwrite(fhdr, 1U, NBV_FILE_HDR_FIXED, out_fp) != NBV_FILE_HDR_FIXED ||
-      (mr.stream_meta_len > 0U && fwrite(mr.stream_meta, 1U, mr.stream_meta_len, out_fp) != mr.stream_meta_len)) {
-    fclose(out_fp); unlink(out_path); nbv_media_reader_close(&mr);
-    return 1;
-  }
-  out_pos += NBV_FILE_HDR_FIXED + (uint64_t)mr.stream_meta_len;
+  uint32_t encoded_frames = 0U;
+  uint64_t total_raw_bytes = 0ULL;
+  nbv_index_entry_t *idx_tab = NULL;
+  size_t idx_cnt = 0U, idx_cap = 0U;
+  nbv_sha256_ctx_t global_sha_ctx;
+  nbv_sha256_init(&global_sha_ctx);
 
-  /* Optional compressed lossless audio track chunk: "NBVA" + raw_len(BE32) + cmp_len(BE32) + sha256[32] + pkt */
-  if (flags & 1U) {
-    size_t acap = mr.audio_blob_len + 64U;
-    uint8_t *apkt = (uint8_t *)malloc(acap);
-    if (!apkt) { fclose(out_fp); unlink(out_path); nbv_media_reader_close(&mr); return 1; }
-    size_t alen = nbv_pack_plane_tournament(mr.audio_blob, mr.audio_blob_len, 0U, 0U,
-                                            opts->level > 6 ? 6 : opts->level, 0, apkt, acap, NULL);
-    if (alen == 0U) { free(apkt); fclose(out_fp); unlink(out_path); nbv_media_reader_close(&mr); return 1; }
-    uint8_t ahdr[44];
-    memcpy(ahdr, "NBVA", 4U);
-    write_be32(ahdr + 4U, (uint32_t)mr.audio_blob_len);
-    write_be32(ahdr + 8U, (uint32_t)alen);
-    nbv_sha256_oneshot(mr.audio_blob, mr.audio_blob_len, ahdr + 12U);
-    if (fwrite(ahdr, 1U, 44U, out_fp) != 44U || fwrite(apkt, 1U, alen, out_fp) != alen) {
-      free(apkt); fclose(out_fp); unlink(out_path); nbv_media_reader_close(&mr);
+  uint32_t req_w = opts->raw_w, req_h = opts->raw_h;
+  int req_pf = opts->req_pix_fmt;
+  uint32_t req_fn = opts->req_fps_n, req_fd = opts->req_fps_d;
+
+  if (do_append) {
+    out_fp = fopen(out_path, "r+b");
+    if (!out_fp) {
+      if (!opts->quiet) fprintf(stderr, "neobyterv: cannot open '%s' for append\n", out_path);
       return 1;
     }
-    free(apkt);
-    out_pos += 44ULL + (uint64_t)alen;
+    nbv_archive_info_t ai;
+    if (!nbv_read_archive_header_and_index_ex(out_fp, &ai, 0)) {
+      if (!opts->quiet) fprintf(stderr, "neobyterv: '%s' is not a valid .nbv archive for -r/--append\n", out_path);
+      fclose(out_fp);
+      return 1;
+    }
+    /* Read NBVE trailer to find footer_off, then load 112-byte NBVS SHA-256 midstate right before NBVI */
+    if (nbv_fseek64(out_fp, ai.file_bytes - 12ULL, SEEK_SET) != 0) {
+      nbv_archive_info_free(&ai); fclose(out_fp); return 1;
+    }
+    uint8_t itrl0[12], nbvs[112];
+    if (fread(itrl0, 1U, 12U, out_fp) != 12U) { nbv_archive_info_free(&ai); fclose(out_fp); return 1; }
+    uint64_t f_off = read_be64(itrl0);
+    if (f_off < NBV_FILE_HDR_FIXED + 112ULL ||
+        nbv_fseek64(out_fp, f_off - 112ULL, SEEK_SET) != 0 ||
+        fread(nbvs, 1U, 112U, out_fp) != 112U ||
+        memcmp(nbvs, "NBVS", 4U) != 0) {
+      if (!opts->quiet) fprintf(stderr, "neobyterv: '%s' lacks NBVS SHA-256 append checkpoint (re-create first chunk with v1.1.0+)\n", out_path);
+      nbv_archive_info_free(&ai); fclose(out_fp); return 1;
+    }
+    for (int k = 0; k < 8; ++k) global_sha_ctx.h[k] = read_be32(nbvs + 4U + (size_t)k * 4U);
+    global_sha_ctx.total_len = read_be64(nbvs + 36U);
+    global_sha_ctx.buf_used  = (size_t)read_be32(nbvs + 44U);
+    if (global_sha_ctx.buf_used >= 64U) { nbv_archive_info_free(&ai); fclose(out_fp); return 1; }
+    memcpy(global_sha_ctx.buf, nbvs + 48U, 64U);
+
+    idx_cnt = ai.total_frames;
+    idx_cap = idx_cnt + 256U;
+    idx_tab = (nbv_index_entry_t *)malloc(idx_cap * sizeof(nbv_index_entry_t));
+    if (!idx_tab) { nbv_archive_info_free(&ai); fclose(out_fp); return 1; }
+    memcpy(idx_tab, ai.entries, idx_cnt * sizeof(nbv_index_entry_t));
+    encoded_frames  = ai.total_frames;
+    total_raw_bytes = ai.total_raw_bytes;
+    gop             = ai.gop_size;
+    req_w           = ai.width;
+    req_h           = ai.height;
+    req_pf          = (int)ai.pix_fmt;
+    req_fn          = ai.fps_num;
+    req_fd          = ai.fps_den;
+    out_pos         = f_off - 112ULL;
+    nbv_archive_info_free(&ai);
+
+    if (nbv_ftrunc64(out_fp, out_pos) != 0 || nbv_fseek64(out_fp, out_pos, SEEK_SET) != 0) {
+      free(idx_tab); fclose(out_fp); return 1;
+    }
+  }
+
+  nbv_media_reader_t mr;
+  if (!nbv_media_reader_open(&mr, in_path, req_w, req_h, req_pf,
+                             req_fn, req_fd, do_append ? 1 : opts->no_audio,
+                             do_append ? 1 : opts->no_meta,
+                             opts->frame_start, opts->frame_count)) {
+    if (!opts->quiet) fprintf(stderr, "neobyterv: failed to open input media '%s'\n", in_path);
+    if (out_fp) fclose(out_fp);
+    free(idx_tab);
+    return 1;
+  }
+  if (do_append && (mr.width != req_w || mr.height != req_h || mr.pix_fmt != (uint8_t)req_pf)) {
+    if (!opts->quiet) fprintf(stderr, "neobyterv: geometry/pix_fmt mismatch on append (%ux%u vs %ux%u)\n", mr.width, mr.height, req_w, req_h);
+    nbv_media_reader_close(&mr); fclose(out_fp); free(idx_tab);
+    return 1;
+  }
+
+  if (!do_append) {
+    out_fp = fopen(out_path, "wb");
+    if (!out_fp) {
+      if (!opts->quiet) fprintf(stderr, "neobyterv: cannot open '%s' for writing\n", out_path);
+      nbv_media_reader_close(&mr);
+      return 1;
+    }
+    uint8_t flags = (mr.audio_blob && mr.audio_blob_len > 0U) ? 1U : 0U;
+    uint8_t fhdr[NBV_FILE_HDR_FIXED];
+    nbv_build_nbv1_header(fhdr, mr.pix_fmt, mr.src_type, flags, mr.width, mr.height,
+                          mr.fps_num, mr.fps_den, gop, mr.stream_meta, mr.stream_meta_len);
+    if (fwrite(fhdr, 1U, NBV_FILE_HDR_FIXED, out_fp) != NBV_FILE_HDR_FIXED ||
+        (mr.stream_meta_len > 0U && fwrite(mr.stream_meta, 1U, mr.stream_meta_len, out_fp) != mr.stream_meta_len)) {
+      fclose(out_fp); unlink(out_path); nbv_media_reader_close(&mr);
+      return 1;
+    }
+    out_pos += NBV_FILE_HDR_FIXED + (uint64_t)mr.stream_meta_len;
+
+    if (flags & 1U) {
+      size_t acap = mr.audio_blob_len + 64U;
+      uint8_t *apkt = (uint8_t *)malloc(acap);
+      if (!apkt) { fclose(out_fp); unlink(out_path); nbv_media_reader_close(&mr); return 1; }
+      size_t alen = nbv_pack_plane_tournament(mr.audio_blob, mr.audio_blob_len, 0U, 0U,
+                                              opts->level > 6 ? 6 : opts->level, 0, apkt, acap, NULL);
+      if (alen == 0U) { free(apkt); fclose(out_fp); unlink(out_path); nbv_media_reader_close(&mr); return 1; }
+      uint8_t ahdr[44];
+      memcpy(ahdr, "NBVA", 4U);
+      write_be32(ahdr + 4U, (uint32_t)mr.audio_blob_len);
+      write_be32(ahdr + 8U, (uint32_t)alen);
+      nbv_sha256_oneshot(mr.audio_blob, mr.audio_blob_len, ahdr + 12U);
+      if (fwrite(ahdr, 1U, 44U, out_fp) != 44U || fwrite(apkt, 1U, alen, out_fp) != alen) {
+        free(apkt); fclose(out_fp); unlink(out_path); nbv_media_reader_close(&mr);
+        return 1;
+      }
+      free(apkt);
+      out_pos += 44ULL + (uint64_t)alen;
+    }
   }
 
   uint32_t n_threads = (opts->threads > 0) ? (uint32_t)opts->threads : nbv_get_cpu_count();
@@ -14178,11 +14724,11 @@ static int nbv_compress_media(const char *in_path, const char *out_path, const n
   uint64_t *cdc_tail_at = (uint64_t *)calloc((size_t)gop + 1U, sizeof(uint64_t));
   if (!cdc_tail_at) has_gop_cdc = 0;
 
-  nbv_index_entry_t *idx_tab = NULL;
-  size_t idx_cnt = 0U, idx_cap = 0U;
-
-  nbv_sha256_ctx_t global_sha_ctx;
-  nbv_sha256_init(&global_sha_ctx);
+  g_nbv_stop_sig = 0;
+#if !defined(__wasm__)
+  signal(SIGINT,  nbv_on_stop_sig);
+  signal(SIGTERM, nbv_on_stop_sig);
+#endif
 
   nbv_term_t term;
   nbv_term_init(&term, opts->term_mode, opts->quiet);
@@ -14199,17 +14745,23 @@ static int nbv_compress_media(const char *in_path, const char *out_path, const n
     raw_seen++;
   }
 
-  uint32_t encoded_frames = 0U;
-  uint64_t total_raw_bytes = 0ULL;
+  uint32_t start_encoded_base = encoded_frames;
+  uint32_t total_est = start_encoded_base + mr.est_frames;
   int err_flag = 0;
+  int stopped_low_disk = 0;
 
-  nbv_term_progress(&term, "ENC", 0U, mr.est_frames, 0ULL, out_pos, 0.0, 1);
+  nbv_term_progress(&term, "ENC", encoded_frames, total_est, total_raw_bytes, out_pos, 0.0, 1);
 
-  while (!err_flag) {
-    if (opts->frame_count > 0U && encoded_frames >= opts->frame_count) break;
-    uint32_t want = gop;
-    if (opts->frame_count > 0U && opts->frame_count - encoded_frames < want) {
-      want = opts->frame_count - encoded_frames;
+  while (!err_flag && !g_nbv_stop_sig) {
+    if (opts->frame_count > 0U && (encoded_frames - start_encoded_base) >= opts->frame_count) break;
+    if (encoded_frames > 0U && nbv_disk_free_below_reserve(out_path, 512ULL << 20U)) {
+      stopped_low_disk = 1;
+      break;
+    }
+    int is_partial_resume = ((encoded_frames % gop) != 0U) ? 1 : 0;
+    uint32_t want = is_partial_resume ? (gop - (encoded_frames % gop)) : gop;
+    if (opts->frame_count > 0U && opts->frame_count - (encoded_frames - start_encoded_base) < want) {
+      want = opts->frame_count - (encoded_frames - start_encoded_base);
     }
 
     uint32_t got_n = 0U;
@@ -14246,6 +14798,7 @@ static int nbv_compress_media(const char *in_path, const char *out_path, const n
     gp.pkts           = pkts;
     gp.pkt_lens       = pkt_lens;
     gp.stats          = bstats;
+    gp.is_partial_resume = is_partial_resume;
     gp.next_slot      = 0;
     gp.any_fail       = 0;
 
@@ -14336,7 +14889,7 @@ static int nbv_compress_media(const char *in_path, const char *out_path, const n
     if (err_flag) break;
 
     encoded_frames += got_n;
-    nbv_term_progress(&term, "ENC", encoded_frames, mr.est_frames,
+    nbv_term_progress(&term, "ENC", encoded_frames, total_est,
                       total_raw_bytes, out_pos, nbv_now_sec() - t_start, 0);
   }
 
@@ -14349,16 +14902,29 @@ static int nbv_compress_media(const char *in_path, const char *out_path, const n
     nbv_term_destroy(&term);
     free(idx_tab);
     fclose(out_fp);
-    unlink(out_path);
+    if (!do_append) unlink(out_path);
     if (!opts->quiet) fprintf(stderr, "neobyterv: compression failed (0 frames or write error)\n");
     return 1;
   }
+
+  /* Write 112-byte NBVS SHA-256 running-state checkpoint right before NBVI so -r/--append resumes in O(1)! */
+  uint8_t nbvs_rec[112];
+  memcpy(nbvs_rec, "NBVS", 4U);
+  for (int k = 0; k < 8; ++k) write_be32(nbvs_rec + 4U + (size_t)k * 4U, global_sha_ctx.h[k]);
+  write_be64(nbvs_rec + 36U, global_sha_ctx.total_len);
+  write_be32(nbvs_rec + 44U, (uint32_t)global_sha_ctx.buf_used);
+  memcpy(nbvs_rec + 48U, global_sha_ctx.buf, 64U);
+  if (fwrite(nbvs_rec, 1U, 112U, out_fp) != 112U) {
+    free(idx_tab); nbv_term_destroy(&term); fclose(out_fp);
+    return 1;
+  }
+  out_pos += 112ULL;
 
   /* Serialize & Tournament-Compress "NBVI" Random-Access Vector Telemetry Footer Index */
   uint8_t *cmp_idx = NULL;
   size_t cmp_idx_len = nbv_pack_nbvi_index_alloc(idx_tab, idx_cnt, opts->level, &cmp_idx);
   if (cmp_idx_len == 0U) {
-    free(cmp_idx); free(idx_tab); nbv_term_destroy(&term); fclose(out_fp); unlink(out_path);
+    free(cmp_idx); free(idx_tab); nbv_term_destroy(&term); fclose(out_fp);
     return 1;
   }
 
@@ -14369,12 +14935,20 @@ static int nbv_compress_media(const char *in_path, const char *out_path, const n
   if (fwrite(ihdr, 1U, 52U, out_fp) != 52U ||
       fwrite(cmp_idx, 1U, cmp_idx_len, out_fp) != cmp_idx_len ||
       fwrite(itrl, 1U, 12U, out_fp) != 12U) {
-    free(cmp_idx); free(idx_tab); nbv_term_destroy(&term); fclose(out_fp); unlink(out_path);
+    free(cmp_idx); free(idx_tab); nbv_term_destroy(&term); fclose(out_fp);
     return 1;
   }
   free(cmp_idx);
   out_pos += 52ULL + (uint64_t)cmp_idx_len + 12ULL;
   fclose(out_fp);
+
+  if (stopped_low_disk && !opts->quiet) {
+    fprintf(stderr, "neobyterv: [LOW-DISK SAFE STOP] < 512 MiB free on output mount; finalized valid .nbv at %u frames (%" PRIu64 " B)\n",
+            encoded_frames, out_pos);
+  } else if (g_nbv_stop_sig && !opts->quiet) {
+    fprintf(stderr, "neobyterv: [INTERRUPTED SAFE STOP] finalized valid .nbv at %u frames (%" PRIu64 " B)\n",
+            encoded_frames, out_pos);
+  }
 
   double elapsed = nbv_now_sec() - t_start;
   nbv_term_destroy(&term);
@@ -14400,11 +14974,11 @@ static int nbv_compress_media(const char *in_path, const char *out_path, const n
 
 static int nbv_read_archive_header_and_index_ex(FILE *fp, nbv_archive_info_t *ai, int decode_audio) {
   memset(ai, 0, sizeof(*ai));
-  if (fseek(fp, 0, SEEK_END) != 0) return 0;
-  long fsz_l = ftell(fp);
-  if (fsz_l < (long)(NBV_FILE_HDR_FIXED + 64U)) return 0;
+  if (nbv_fseek64(fp, 0ULL, SEEK_END) != 0) return 0;
+  int64_t fsz_l = nbv_ftell64(fp);
+  if (fsz_l < (int64_t)(NBV_FILE_HDR_FIXED + 64U)) return 0;
   ai->file_bytes = (uint64_t)fsz_l;
-  if (fseek(fp, 0, SEEK_SET) != 0) return 0;
+  if (nbv_fseek64(fp, 0ULL, SEEK_SET) != 0) return 0;
 
   uint8_t fhdr[NBV_FILE_HDR_FIXED];
   uint32_t mlen = 0U;
@@ -14450,7 +15024,7 @@ static int nbv_read_archive_header_and_index_ex(FILE *fp, nbv_archive_info_t *ai
   }
 
   /* Read 12-byte NBVE trailer & seek to NBVI footer */
-  if (fseek(fp, fsz_l - 12L, SEEK_SET) != 0) { nbv_archive_info_free(ai); return 0; }
+  if (nbv_fseek64(fp, ai->file_bytes - 12ULL, SEEK_SET) != 0) { nbv_archive_info_free(ai); return 0; }
   uint8_t itrl[12];
   if (fread(itrl, 1U, 12U, fp) != 12U || memcmp(itrl + 8U, "NBVE", 4U) != 0) {
     nbv_archive_info_free(ai);
@@ -14458,7 +15032,7 @@ static int nbv_read_archive_header_and_index_ex(FILE *fp, nbv_archive_info_t *ai
   }
   uint64_t f_off = read_be64(itrl);
   if (f_off < NBV_FILE_HDR_FIXED || f_off + 64ULL > ai->file_bytes ||
-      fseek(fp, (long)f_off, SEEK_SET) != 0) {
+      nbv_fseek64(fp, f_off, SEEK_SET) != 0) {
     nbv_archive_info_free(ai);
     return 0;
   }
@@ -14473,7 +15047,7 @@ static int nbv_read_archive_header_and_index_ex(FILE *fp, nbv_archive_info_t *ai
   memcpy(ai->global_sha, ihdr + 16U, 32U);
   uint32_t cmp_idx_len = read_be32(ihdr + 48U);
 
-  if (ai->total_frames == 0U || ai->total_frames > 16777216U ||
+  if (ai->total_frames == 0U || ai->total_frames > 268435456U ||
       f_off + 52ULL + (uint64_t)cmp_idx_len + 12ULL != ai->file_bytes) {
     nbv_archive_info_free(ai);
     return 0;
@@ -14573,7 +15147,7 @@ static int nbv_extract_media(const char *in_nbv, const char *out_path, const nbv
   for (uint32_t f = decode_start; f < f_end; ++f) {
     const nbv_index_entry_t *ie = &ai.entries[f];
     if (ie->chunk_bytes < 10U + NBV_FRAME_HDR_LEN ||
-        fseek(fp, (long)ie->file_offset, SEEK_SET) != 0) {
+        nbv_fseek64(fp, ie->file_offset, SEEK_SET) != 0) {
       ok = 0; break;
     }
     uint8_t chdr[10];
@@ -15709,6 +16283,7 @@ static void nbv_print_help(const char *prog) {
     "\n"
     "Modes:\n"
     "  -c, --compress                 Compress input media to .nbv (default when input is not .nbv)\n"
+    "  -r, --append                   Append frames of next video file onto an existing .nbv archive in O(1)\n"
     "  -x, --extract, -d              Decompress/reproduce 100%% bit-exact pixels from .nbv\n"
     "  -t, --test                     Verify per-frame & global 256-bit SHA-256 (no args = 17-part self-test)\n"
     "  -l, --list, --stats            List stream info & 27-primitive mathematical vector breakdown (-v per-frame)\n"
@@ -15733,6 +16308,7 @@ static void nbv_print_help(const char *prog) {
     "      --pix-fmt <fmt>            gray8 | rgb24 | rgba32 | yuv420p | yuv422p | yuv444p\n"
     "      --fps <num[/den]>          Frame rate override (e.g. 30, 60000/1001)\n"
     "      --no-audio                 Omit lossless audio track sidecar when ingesting container video\n"
+    "      --no-meta, --strip-meta    Strip all source stream and per-frame metadata headers\n"
     "  -o, --output <path>            Output file or frame directory\n"
     "  -f, --force                    Overwrite existing output file\n"
     "  -q, --quiet                    Suppress progress & status output\n"
@@ -15786,7 +16362,49 @@ int main(int argc, char **argv) {
         printf("neobyterv %s (%s)\n", NBV_VERSION_STR, NBV_HOST_ARCH);
         return 0;
       }
+      if (strcmp(a, "--emit-header") == 0) {
+        fputs(
+          "/* neobyterv.h -- Public C / Shared-Library / WebAssembly SDK Header (MIT OR 0BSD) */\n"
+          "#ifndef NEOBYTERV_H\n#define NEOBYTERV_H\n"
+          "#include <stddef.h>\n#include <stdint.h>\n"
+          "#ifndef NBV_API\n#define NBV_API(sym)\n#endif\n"
+          "#ifdef __cplusplus\nextern \"C\" {\n#endif\n"
+          "#ifndef NBV_PIX_FMT_DEFINED\n#define NBV_PIX_FMT_DEFINED 1\n"
+          "enum { NBV_PIX_GRAY8 = 0, NBV_PIX_RGB24 = 1, NBV_PIX_RGBA32 = 2,\n"
+          "       NBV_PIX_YUV444P = 3, NBV_PIX_YUV422P = 4, NBV_PIX_YUV420P = 5, NBV_PIX_COUNT = 6 };\n"
+          "#endif\n"
+          "typedef struct nbv_mem_session_s nbv_mem_session_t;\n"
+          "NBV_API(nbv_mem_alloc) void *nbv_mem_alloc(size_t n);\n"
+          "NBV_API(nbv_mem_free) void nbv_mem_free(void *p);\n",
+          stdout);
+        fputs(
+          "NBV_API(nbv_enc_rgba_frames_mem) size_t nbv_enc_rgba_frames_mem(\n"
+          "    const uint8_t *rgba_frames, uint32_t width, uint32_t height, uint32_t n_frames,\n"
+          "    uint32_t fps_num, uint32_t fps_den, uint32_t gop_size, int level,\n"
+          "    uint8_t *out_nbv, size_t out_cap);\n"
+          "NBV_API(nbv_dec_open_mem) nbv_mem_session_t *nbv_dec_open_mem(const uint8_t *nbv_bytes, size_t nbv_len);\n"
+          "NBV_API(nbv_dec_close_mem) void nbv_dec_close_mem(nbv_mem_session_t *s);\n"
+          "NBV_API(nbv_dec_width) uint32_t nbv_dec_width(const nbv_mem_session_t *s);\n"
+          "NBV_API(nbv_dec_height) uint32_t nbv_dec_height(const nbv_mem_session_t *s);\n"
+          "NBV_API(nbv_dec_frame_count) uint32_t nbv_dec_frame_count(const nbv_mem_session_t *s);\n"
+          "NBV_API(nbv_dec_pix_fmt) uint32_t nbv_dec_pix_fmt(const nbv_mem_session_t *s);\n"
+          "NBV_API(nbv_dec_fps_num) uint32_t nbv_dec_fps_num(const nbv_mem_session_t *s);\n"
+          "NBV_API(nbv_dec_fps_den) uint32_t nbv_dec_fps_den(const nbv_mem_session_t *s);\n"
+          "NBV_API(nbv_dec_gop_size) uint32_t nbv_dec_gop_size(const nbv_mem_session_t *s);\n"
+          "NBV_API(nbv_dec_total_raw_bytes) uint64_t nbv_dec_total_raw_bytes(const nbv_mem_session_t *s);\n"
+          "NBV_API(nbv_dec_frame_leaves) uint32_t nbv_dec_frame_leaves(const nbv_mem_session_t *s, uint32_t frame_idx);\n"
+          "NBV_API(nbv_dec_frame_exact_leaves) uint32_t nbv_dec_frame_exact_leaves(const nbv_mem_session_t *s, uint32_t frame_idx);\n"
+          "NBV_API(nbv_dec_frame_outlines) uint32_t nbv_dec_frame_outlines(const nbv_mem_session_t *s, uint32_t frame_idx);\n"
+          "NBV_API(nbv_dec_frame_rgba) int nbv_dec_frame_rgba(nbv_mem_session_t *s, uint32_t frame_idx, uint8_t *out_rgba);\n"
+          "NBV_API(nbv_dec_frame_phantom_rgba) int nbv_dec_frame_phantom_rgba(nbv_mem_session_t *s, uint32_t frame_idx, uint8_t *out_rgba, uint32_t *out_n_words);\n"
+          "NBV_API(nbv_dec_frame_planar) size_t nbv_dec_frame_planar(nbv_mem_session_t *s, uint32_t frame_idx, uint8_t *out_planar, size_t out_cap);\n"
+          "NBV_API(nbv_dec_frame_svg_mem) size_t nbv_dec_frame_svg_mem(nbv_mem_session_t *s, uint32_t frame_idx, char *out_svg, size_t out_cap);\n"
+          "#ifdef __cplusplus\n}\n#endif\n#endif /* NEOBYTERV_H */\n",
+          stdout);
+        return 0;
+      }
       if (strcmp(a, "-c") == 0 || strcmp(a, "--compress") == 0) { mode = MODE_COMP; continue; }
+      if (strcmp(a, "-r") == 0 || strcmp(a, "--append") == 0) { mode = MODE_COMP; opts.append = 1; continue; }
       if (strcmp(a, "-x") == 0 || strcmp(a, "-d") == 0 ||
           strcmp(a, "--extract") == 0 || strcmp(a, "--decompress") == 0) { mode = MODE_EXTR; continue; }
       if (strcmp(a, "-t") == 0 || strcmp(a, "--test") == 0) { mode = MODE_TEST; continue; }
@@ -15818,6 +16436,7 @@ int main(int argc, char **argv) {
       if (strcmp(a, "--round-robin") == 0) { opts.level = 11; opts.sha_bf = 1; continue; }
       if (strcmp(a, "--sha-bf") == 0 || strcmp(a, "--dyadic-bf") == 0) { opts.sha_bf = 1; continue; }
       if (strcmp(a, "--no-audio") == 0) { opts.no_audio = 1; continue; }
+      if (strcmp(a, "--no-meta") == 0 || strcmp(a, "--strip-meta") == 0) { opts.no_meta = 1; continue; }
       if (strcmp(a, "-f") == 0 || strcmp(a, "--force") == 0) { opts.force = 1; continue; }
       if (strcmp(a, "-q") == 0 || strcmp(a, "--quiet") == 0) { opts.quiet = 1; continue; }
       if (strcmp(a, "-v") == 0 || strcmp(a, "--verbose") == 0) { opts.verbose = 1; continue; }
@@ -15904,6 +16523,7 @@ int main(int argc, char **argv) {
         for (size_t k = 1U; a[k] != '\0'; ++k) {
           char ch = a[k];
           if (ch == 'c') mode = MODE_COMP;
+          else if (ch == 'r') { mode = MODE_COMP; opts.append = 1; }
           else if (ch == 'x' || ch == 'd') mode = MODE_EXTR;
           else if (ch == 't') mode = MODE_TEST;
           else if (ch == 'l') mode = MODE_LIST;
@@ -15992,3 +16612,5 @@ int main(int argc, char **argv) {
   return rc;
 }
 #endif
+
+#endif /* !NBV_HEADER_ONLY */
