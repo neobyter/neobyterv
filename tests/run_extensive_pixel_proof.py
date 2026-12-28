@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """
-run_extensive_pixel_proof.py -- Reproducible 30-Video Multi-Content Use-Case &
-Cryptographic Pixel-Exact Verification Suite for neobyterv v1.1.0 (.nbv).
+run_extensive_pixel_proof.py -- reproducible 30-video multi-content use-case &
+cryptographic pixel-exact verification suite for neobyterv v1.1.0 (.nbv).
 
-Exercises 30 distinct video sequences spanning 8 content categories and all 6
+exercises 30 distinct video sequences spanning 8 content categories and all 6
 pixel formats (yuv420p, yuv422p, yuv444p, gray8, rgb24, rgba32), verifying:
   1. 100% bit-for-bit equality between input and decoded raw pixel streams
-     (0 differing channel samples, max_abs_err == 0, PSNR == inf dB).
-  2. Exact match of internal per-frame NBVF and stream-wide NBVI SHA-256 hashes.
-  3. Cross-runtime parity across Native CLI, C Shared Library (libneobyterv.so),
-     V8 WebAssembly Reactor (neobyterv.wasm), and lossless container exports.
+     (0 differing channel samples, max_abs_err == 0, psnr == inf db).
+  2. exact match of internal per-frame nbvf and stream-wide nbvi sha-256 hashes.
+  3. cross-runtime parity across native cli, c shared library (libneobyterv.so),
+     v8 webassembly reactor (neobyterv.wasm), and lossless container exports.
 """
 import ctypes
 import hashlib

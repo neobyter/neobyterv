@@ -1,74 +1,93 @@
 <!DOCTYPE html>
+<!-- neobyterv visual-progress studio & webassembly player (monitor + operate surface) -->
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>neobyterv (.nbv) — Universal Lossless Vector &amp; Phantom-Color Browser Player</title>
+  <title>neobyterv (.nbv) -- 536,870,912-Equation Visual-Progress Vector Studio</title>
   <style>
     :root {
-      --bg: #0b0e14;
-      --panel: #131924;
-      --border: #253047;
+      --bg: #0a0c10;
+      --surface: #11151d;
+      --surface2: #171c26;
+      --border: #242d3d;
+      --ink: #e5eaf2;
+      --muted: #8b98ad;
       --accent: #38bdf8;
-      --accent2: #e879f9;
       --ok: #34d399;
-      --text: #e2e8f0;
-      --muted: #94a3b8;
+      --amber: #f59e0b;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 20px;
+      padding: 16px 20px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       background: var(--bg);
-      color: var(--text);
+      color: var(--ink);
     }
-    .wrap { max-width: 1120px; margin: 0 auto; }
+    .studio { max-width: 1320px; margin: 0 auto; }
     header {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding-bottom: 14px;
+      padding-bottom: 12px;
       border-bottom: 1px solid var(--border);
-      margin-bottom: 18px;
+      margin-bottom: 14px;
     }
-    h1 { font-size: 1.15rem; margin: 0; color: var(--accent); }
+    h1 { font-size: 1.04rem; margin: 0; font-weight: 600; color: var(--ink); letter-spacing: -0.01em; }
+    .sub { font-size: 0.76rem; color: var(--muted); margin-top: 3px; }
     .badge {
       padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      background: rgba(52, 211, 153, 0.14);
+      border-radius: 4px;
+      font-size: 0.75rem;
+      background: #0f241d;
       border: 1px solid var(--ok);
       color: var(--ok);
     }
-    .grid {
+    .layout {
       display: grid;
-      grid-template-columns: 1fr 340px;
-      gap: 18px;
+      grid-template-columns: 1fr 360px;
+      gap: 16px;
     }
-    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
-    .card {
-      background: var(--panel);
+    @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } }
+    .panel {
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 16px;
+      border-radius: 6px;
+      padding: 14px;
     }
-    .stage {
+    .triptych {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    @media (max-width: 760px) { .triptych { grid-template-columns: 1fr; } }
+    .viewport-box {
+      background: #06080b;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 8px;
+    }
+    .vp-title {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .vp-stage {
       display: flex;
       align-items: center;
       justify-content: center;
-      min-height: 300px;
-      background: #07090d;
-      border: 1px solid var(--border);
-      border-radius: 8px;
+      min-height: 170px;
+      background: #040608;
+      border-radius: 3px;
       overflow: hidden;
-      position: relative;
     }
     canvas, #svgContainer svg {
       width: 100%;
-      max-width: 680px;
       height: auto;
       image-rendering: pixelated;
       display: block;
@@ -79,67 +98,102 @@
       flex-wrap: wrap;
       align-items: center;
       gap: 8px;
-      margin-top: 12px;
+      margin-top: 10px;
     }
-    button, label.btn, select {
-      background: #1e293b;
-      color: var(--text);
+    button, label.btn {
+      background: var(--surface2);
+      color: var(--ink);
       border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 7px 12px;
+      border-radius: 4px;
+      padding: 7px 11px;
       font-family: inherit;
-      font-size: 0.82rem;
+      font-size: 0.78rem;
       cursor: pointer;
     }
     button:hover, label.btn:hover { border-color: var(--accent); }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
     button.active {
-      background: rgba(56, 189, 248, 0.18);
+      background: #102536;
       border-color: var(--accent);
       color: var(--accent);
     }
-    button.phantom.active {
-      background: rgba(232, 121, 249, 0.18);
-      border-color: var(--accent2);
-      color: var(--accent2);
-    }
     input[type="range"] { flex: 1; min-width: 140px; accent-color: var(--accent); }
+    .sec-hdr {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 8px;
+    }
     .stat-row {
       display: flex;
       justify-content: space-between;
-      padding: 6px 0;
-      border-bottom: 1px dashed #1e293b;
-      font-size: 0.80rem;
+      padding: 5px 0;
+      border-bottom: 1px solid #1a212e;
+      font-size: 0.76rem;
+      font-variant-numeric: tabular-nums;
     }
     .stat-row span:first-child { color: var(--muted); }
+    .hist-box { margin-top: 12px; }
+    .hist-row {
+      display: grid;
+      grid-template-columns: 96px 1fr 44px;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.69rem;
+      margin-bottom: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    .hist-bar-bg { height: 7px; background: #070a0e; border-radius: 2px; overflow: hidden; }
+    .hist-bar-fg { height: 100%; background: var(--accent); width: 0%; }
     .sha-box {
-      margin-top: 10px;
+      margin-top: 12px;
       padding: 9px;
-      border-radius: 6px;
-      background: #07090d;
+      border-radius: 4px;
+      background: #06080b;
       border: 1px solid var(--border);
-      font-size: 0.72rem;
+      font-size: 0.70rem;
       word-break: break-all;
       line-height: 1.45;
     }
   </style>
 </head>
 <body>
-  <div class="wrap">
+  <div class="studio">
     <header>
       <div>
-        <h1>neobyterv (.nbv) — Holistic Vector-Graphics &amp; Phantom-Color WebAssembly Player</h1>
-        <div style="font-size:0.78rem;color:var(--muted);margin-top:4px;">
-          Pure-C Single-Source WASI/WASM Decoder &amp; Encoder • Chrome • Firefox • Safari • Edge
+        <h1>neobyterv (.nbv) -- Visual-Progress Mathematical Vector Studio</h1>
+        <div class="sub">
+          536,870,912 Equations x 16 Feathered Windows (8,589,934,592 Representations) | Pure-Integer Deterministic WASI/WASM
         </div>
       </div>
       <div id="statusBadge" class="badge">Loading neobyterv.wasm...</div>
     </header>
 
-    <div class="grid">
-      <div class="card">
-        <div class="stage">
-          <canvas id="videoCanvas" width="320" height="200"></canvas>
-          <div id="svgContainer"></div>
+    <div class="layout">
+      <div class="panel">
+        <!-- synchronized 3-canvas visual-progress monitor: exact source, pure vector prediction, & residual heatmap -->
+        <div class="triptych">
+          <div class="viewport-box">
+            <div class="vp-title"><span>1. Exact Lossless / Phantom / SVG</span><span id="stMode">Exact Pixels</span></div>
+            <div class="vp-stage">
+              <canvas id="videoCanvas" width="240" height="144"></canvas>
+              <div id="svgContainer"></div>
+            </div>
+          </div>
+          <div class="viewport-box">
+            <div class="vp-title"><span>2. Pure Vector Field Prediction</span><span>Pre-Residual V(x,y)</span></div>
+            <div class="vp-stage">
+              <canvas id="vecPredCanvas" width="240" height="144"></canvas>
+            </div>
+          </div>
+          <div class="viewport-box">
+            <div class="vp-title"><span>3. Residual Heatmap &amp; 8x8 Dirty Tiles</span><span id="stDirty">64/64 tiles</span></div>
+            <div class="vp-stage">
+              <canvas id="heatmapCanvas" width="240" height="144"></canvas>
+            </div>
+          </div>
         </div>
 
         <div class="controls">
@@ -147,58 +201,77 @@
           <button id="btnStep">-1</button>
           <button id="btnNext">+1</button>
           <input id="scrubber" type="range" min="0" max="0" value="0" />
-          <span id="frameLabel" style="font-size:0.80rem;min-width:74px;text-align:right;">0 / 0</span>
+          <span id="frameLabel" style="font-size:0.78rem;min-width:74px;text-align:right;font-variant-numeric:tabular-nums;">0 / 0</span>
         </div>
 
         <div class="controls">
-          <button id="modeExact" class="active">1. Exact Lossless Pixels</button>
-          <button id="modePhantom" class="phantom">2. Phantom-Color Word Map</button>
-          <button id="modeSvg">3. W3C Vector &lt;svg&gt;</button>
-        </div>
-
-        <div class="controls">
+          <button id="modeExact" class="active">Exact Lossless Pixels</button>
+          <button id="modePhantom">Phantom-Color Word Map</button>
+          <button id="modeSvg">W3C Vector &lt;svg&gt;</button>
           <label class="btn">
-            Open .nbv File
+            Open .nbv
             <input id="fileInput" type="file" accept=".nbv" style="display:none" />
           </label>
-          <button id="btnSynthVerify">Synthesize &amp; Verify Round-Trip in WASM</button>
-          <button id="btnDlNbv">Download .nbv</button>
-          <button id="btnDlSvg">Download Frame .svg</button>
+          <button id="btnSynthVerify">Synthesize &amp; Verify 536.87M Manifold</button>
+          <button id="btnDlNbv">Save .nbv</button>
+          <button id="btnDlSvg">Save Frame .svg</button>
         </div>
       </div>
 
-      <div class="card">
-        <div style="font-weight:bold;margin-bottom:8px;color:var(--accent);">Live Stream &amp; Vector Telemetry</div>
+      <div class="panel">
+        <div class="sec-hdr">Manifold &amp; Stream Telemetry</div>
         <div class="stat-row"><span>Resolution / Format</span><span id="stGeom">-</span></div>
         <div class="stat-row"><span>Frame Rate / GOP</span><span id="stFps">-</span></div>
         <div class="stat-row"><span>Raw -&gt; .nbv Size</span><span id="stRatio">-</span></div>
+        <div class="stat-row"><span>Math Patterns / Run</span><span id="stPatsTot">-</span></div>
+        <div class="stat-row"><span>Peak Patterns / Frame</span><span id="stPatsFrm">-</span></div>
+        <div class="stat-row"><span>Overlapping Layers</span><span id="stLayers">-</span></div>
+        <div class="stat-row"><span>VP Static / Hotspot Tiles</span><span id="stVpTiles">-</span></div>
         <div class="stat-row"><span>Frame Vector Leaves</span><span id="stLeaves">-</span></div>
         <div class="stat-row"><span>Zero-Residual Leaves</span><span id="stExact">-</span></div>
         <div class="stat-row"><span>Stage-A RDP Outlines</span><span id="stOutlines">-</span></div>
         <div class="stat-row"><span>Phantom RGB Words</span><span id="stPhantom">-</span></div>
-        <div class="stat-row"><span>Render Mode</span><span id="stMode">Exact Lossless</span></div>
 
-        <div class="sha-box" id="shaReport">
-          Waiting for WASM initialization...
+        <div class="hist-box">
+          <div class="sec-hdr" style="margin-top:6px;">Vector Primitive Histogram</div>
+          <div id="primHistBox"></div>
         </div>
+
+        <div class="sha-box" id="shaReport">Waiting for WASM initialization...</div>
       </div>
     </div>
   </div>
 
   <script src="./neobyterv.js"></script>
   <script>
+    /* lower-case studio controller for 3-canvas visual-progress telemetry and lossless verification */
     let codec = null;
     let session = null;
     let currentNbvBytes = null;
-    let cachedImageData = null;
+    let exactImg = null;
+    let vecImg = null;
+    let heatImg = null;
+    let prevExactCopy = null;
     let phantomCountCache = new Map();
     let curFrame = 0;
     let playing = false;
     let viewMode = "exact";
     let timerId = null;
 
+    const PRIM_NAMES = [
+      "solid", "lin_grad", "bilinear", "wedgelet", "inter_skip", "inter_mv",
+      "intra_bc", "gouraud", "biquad", "zernike", "bezier", "trig_wave",
+      "gabor", "phong", "platelet", "palette", "cfl_lin", "outl_keep",
+      "blk_aff", "blk_wedge", "blk_m2x2", "blk_sprs", "phantom", "hash_cell",
+      "sigmoid", "bilat_rdg", "loc_patch", "aff_flow", "wdg_flow"
+    ];
+
     const canvas = document.getElementById("videoCanvas");
     const ctx = canvas.getContext("2d");
+    const vecCanvas = document.getElementById("vecPredCanvas");
+    const vecCtx = vecCanvas.getContext("2d");
+    const heatCanvas = document.getElementById("heatmapCanvas");
+    const heatCtx = heatCanvas.getContext("2d");
     const svgContainer = document.getElementById("svgContainer");
     const scrubber = document.getElementById("scrubber");
     const statusBadge = document.getElementById("statusBadge");
@@ -210,10 +283,7 @@
     }
 
     function stopPlayback() {
-      if (timerId !== null) {
-        clearInterval(timerId);
-        timerId = null;
-      }
+      if (timerId !== null) { clearInterval(timerId); timerId = null; }
       playing = false;
       document.getElementById("btnPlay").innerHTML = "&#9654; Play";
     }
@@ -227,45 +297,123 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
+    function renderPrimHist(hist) {
+      const box = document.getElementById("primHistBox");
+      if (!hist) { box.innerHTML = ""; return; }
+      const pairs = [];
+      let mx = 1;
+      for (let i = 0; i < PRIM_NAMES.length && i < hist.length; i++) {
+        if (hist[i] > 0) {
+          pairs.push([PRIM_NAMES[i], hist[i]]);
+          if (hist[i] > mx) mx = hist[i];
+        }
+      }
+      pairs.sort((a, b) => b[1] - a[1]);
+      box.innerHTML = pairs.slice(0, 6).map(([nm, cnt]) => {
+        const w = Math.max(2, Math.round((100 * cnt) / mx));
+        return `<div class="hist-row"><span>${nm}</span><div class="hist-bar-bg"><div class="hist-bar-fg" style="width:${w}%"></div></div><span style="text-align:right">${cnt}</span></div>`;
+      }).join("");
+    }
+
+    function updateVisualProgressStats(vp) {
+      if (!vp) return;
+      document.getElementById("stPatsTot").textContent = Number(vp.patternsEvaluatedTotal || 0).toLocaleString();
+      document.getElementById("stPatsFrm").textContent = Number(vp.patternsEvaluatedFrame || 0).toLocaleString();
+      document.getElementById("stLayers").textContent = String(vp.overlapLayersActive || 0);
+      document.getElementById("stVpTiles").textContent = `${vp.vpStaticTilesSkipped || 0} skip / ${vp.vpHotspotTilesBoosted || 0} hot`;
+      renderPrimHist(vp.primHist);
+    }
+
     function renderFrame(idx) {
       if (!session || session.frameCount === 0) return;
       curFrame = Math.max(0, Math.min(session.frameCount - 1, idx | 0));
       scrubber.value = curFrame;
       document.getElementById("frameLabel").textContent = `${curFrame + 1} / ${session.frameCount}`;
 
+      const W = session.width, H = session.height;
+      if (!exactImg || canvas.width !== W || canvas.height !== H) {
+        canvas.width = vecCanvas.width = heatCanvas.width = W;
+        canvas.height = vecCanvas.height = heatCanvas.height = H;
+        exactImg = ctx.createImageData(W, H);
+        vecImg = vecCtx.createImageData(W, H);
+        heatImg = heatCtx.createImageData(W, H);
+        prevExactCopy = null;
+      }
+
       const tel = session.frameTelemetry(curFrame);
       document.getElementById("stLeaves").textContent = tel.leaves.toLocaleString();
       document.getElementById("stExact").textContent = `${tel.exactLeaves.toLocaleString()} (${tel.leaves ? ((100 * tel.exactLeaves / tel.leaves).toFixed(1)) : "0.0"}%)`;
       document.getElementById("stOutlines").textContent = tel.outlines.toString();
 
+      /* always decode both exact pixels and pre-residual vector prediction to drive the 3-canvas studio */
+      const exactBuf = new Uint8ClampedArray(W * H * 4);
+      session.decodeFrameRgba(curFrame, exactBuf);
+      session.decodeFrameVecRgba(curFrame, vecImg.data);
+      vecCtx.putImageData(vecImg, 0, 0);
+
+      /* build residual error heatmap + 8x8 dirty-tile count */
+      const hd = heatImg.data, vd = vecImg.data;
+      for (let p = 0; p < exactBuf.length; p += 4) {
+        const dr = Math.abs(exactBuf[p] - vd[p]);
+        const dg = Math.abs(exactBuf[p + 1] - vd[p + 1]);
+        const db = Math.abs(exactBuf[p + 2] - vd[p + 2]);
+        const e = Math.min(255, (dr + dg + db) * 4);
+        hd[p] = e > 64 ? Math.min(255, ((e - 64) * 4) / 3) : 14;
+        hd[p + 1] = e < 160 ? Math.min(220, 22 + e) : Math.max(30, 380 - e);
+        hd[p + 2] = Math.max(16, Math.min(180, 176 - (e >> 1)));
+        hd[p + 3] = 255;
+      }
+      heatCtx.putImageData(heatImg, 0, 0);
+
+      let dirtyTiles = 64;
+      if (prevExactCopy && prevExactCopy.length === exactBuf.length) {
+        dirtyTiles = 0;
+        heatCtx.strokeStyle = "rgba(56,189,248,0.45)";
+        heatCtx.lineWidth = 1;
+        for (let gy = 0; gy < 8; gy++) {
+          const y0 = Math.floor((gy * H) / 8), y1 = Math.floor(((gy + 1) * H) / 8);
+          for (let gx = 0; gx < 8; gx++) {
+            const x0 = Math.floor((gx * W) / 8), x1 = Math.floor(((gx + 1) * W) / 8);
+            let dirty = false;
+            for (let y = y0; y < y1 && !dirty; y += 2) {
+              for (let x = x0; x < x1; x += 2) {
+                const o = (y * W + x) * 4;
+                if (exactBuf[o] !== prevExactCopy[o] || exactBuf[o + 1] !== prevExactCopy[o + 1] || exactBuf[o + 2] !== prevExactCopy[o + 2]) {
+                  dirty = true; break;
+                }
+              }
+            }
+            if (dirty) {
+              dirtyTiles++;
+              heatCtx.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0 - 1, y1 - y0 - 1);
+            }
+          }
+        }
+      }
+      prevExactCopy = exactBuf;
+      document.getElementById("stDirty").textContent = `${dirtyTiles}/64 dirty`;
+
       if (viewMode === "svg") {
         canvas.style.display = "none";
         svgContainer.style.display = "flex";
         svgContainer.innerHTML = session.exportFrameSvg(curFrame);
-        document.getElementById("stPhantom").textContent = phantomCountCache.has(curFrame) ? `${phantomCountCache.get(curFrame)} cached` : "View 2 to inspect";
         document.getElementById("stMode").textContent = "W3C Vector <svg>";
         return;
       }
 
       svgContainer.style.display = "none";
       canvas.style.display = "block";
-      if (!cachedImageData || canvas.width !== session.width || canvas.height !== session.height) {
-        canvas.width = session.width;
-        canvas.height = session.height;
-        cachedImageData = ctx.createImageData(session.width, session.height);
-      }
-
       if (viewMode === "phantom") {
-        const res = session.decodeFramePhantomRgba(curFrame, cachedImageData.data);
+        const res = session.decodeFramePhantomRgba(curFrame, exactImg.data);
         phantomCountCache.set(curFrame, res.phantomWordCount);
-        ctx.putImageData(cachedImageData, 0, 0);
-        document.getElementById("stPhantom").textContent = `${res.phantomWordCount} non-existent RGB words`;
-        document.getElementById("stMode").textContent = "Phantom-Color Words";
+        ctx.putImageData(exactImg, 0, 0);
+        document.getElementById("stPhantom").textContent = `${res.phantomWordCount} phantom words`;
+        document.getElementById("stMode").textContent = "Phantom Words";
       } else {
-        session.decodeFrameRgba(curFrame, cachedImageData.data);
-        ctx.putImageData(cachedImageData, 0, 0);
-        document.getElementById("stPhantom").textContent = phantomCountCache.has(curFrame) ? `${phantomCountCache.get(curFrame)} active` : "View 2 to inspect";
-        document.getElementById("stMode").textContent = "100% Exact Pixels";
+        exactImg.data.set(exactBuf);
+        ctx.putImageData(exactImg, 0, 0);
+        document.getElementById("stPhantom").textContent = phantomCountCache.has(curFrame) ? `${phantomCountCache.get(curFrame)} active` : "Inspect mode 2";
+        document.getElementById("stMode").textContent = "Exact Pixels";
       }
     }
 
@@ -273,7 +421,7 @@
       stopPlayback();
       if (session) { session.close(); session = null; }
       currentNbvBytes = u8;
-      cachedImageData = null;
+      exactImg = null;
       phantomCountCache.clear();
       session = codec.openArchive(u8);
       scrubber.max = Math.max(0, session.frameCount - 1);
@@ -281,52 +429,46 @@
       document.getElementById("stFps").textContent = `${session.fps.toFixed(2)} fps | GOP=${session.gopSize}`;
       const pct = session.totalRawBytes ? ((100 * u8.byteLength / session.totalRawBytes).toFixed(2)) : "100.00";
       const fac = u8.byteLength ? (session.totalRawBytes / u8.byteLength).toFixed(2) : "1.00";
-      document.getElementById("stRatio").textContent = `${(session.totalRawBytes/1024).toFixed(1)}K -> ${(u8.byteLength/1024).toFixed(1)}K (${pct}%, ${fac}x)`;
-      statusBadge.textContent = `READY • ${label} (${session.frameCount}f)`;
+      document.getElementById("stRatio").textContent = `${(session.totalRawBytes / 1024).toFixed(1)}K -> ${(u8.byteLength / 1024).toFixed(1)}K (${pct}%, ${fac}x)`;
+      statusBadge.textContent = `READY | ${label} (${session.frameCount}f)`;
       renderFrame(0);
     }
 
     function synthDemoPixel(fn, x, y, dst, o) {
-      const cx = 52 + fn * 12, cy = 70 + Math.round(Math.sin(fn * 0.5) * 10);
+      const cx = 52 + fn * 10, cy = 66 + Math.round(Math.sin(fn * 0.5) * 10);
       const r2 = (x - cx) * (x - cx) + (y - cy) * (y - cy);
       if (r2 <= 484) {
         const shade = Math.max(40, 245 - (r2 >> 2));
         dst[o] = shade; dst[o + 1] = Math.min(255, (shade * 3) >> 2); dst[o + 2] = 52; dst[o + 3] = 255;
         return;
       }
-      if (y >= 112 && y <= 116 && x >= 32 && x <= 208) {
-        dst[o] = 240; dst[o + 1] = 248; dst[o + 2] = 255; dst[o + 3] = 255;
-        return;
-      }
-      const d2 = ((x & 1) * 12) + ((y & 1) * 16);
-      dst[o] = (y < 84 ? 22 : 18) + d2;
-      dst[o + 1] = (y < 84 ? 48 + (y >> 1) : 74) + d2;
-      dst[o + 2] = y < 84 ? 104 + d2 : 68 + ((x >> 2) & 15);
+      const wave = Math.round(28 * Math.cos((x * 0.07) + fn * 0.3) * Math.sin(y * 0.06));
+      dst[o] = Math.max(0, Math.min(255, 64 + (x >> 2) + wave));
+      dst[o + 1] = Math.max(0, Math.min(255, 88 + (y >> 1) - (wave >> 1)));
+      dst[o + 2] = Math.max(0, Math.min(255, 132 + wave));
       dst[o + 3] = 255;
     }
 
     async function runWasmSelfSynthAndVerify() {
-      const W = 240, H = 144, NF = 12;
+      const W = 192, H = 120, NF = 6;
       const rawAll = new Uint8Array(W * H * 4 * NF);
       for (let fn = 0; fn < NF; fn++) {
         const baseOff = fn * W * H * 4;
         for (let y = 0; y < H; y++) {
-          for (let x = 0; x < W; x++) {
-            synthDemoPixel(fn, x, y, rawAll, baseOff + (y * W + x) * 4);
-          }
+          for (let x = 0; x < W; x++) synthDemoPixel(fn, x, y, rawAll, baseOff + (y * W + x) * 4);
         }
       }
 
       const t0 = performance.now();
       const nbvBytes = codec.encodeRgbaFrames(rawAll, W, H, NF, { fpsNum: 24, fpsDen: 1, gopSize: 6, level: 6 });
       const encMs = (performance.now() - t0).toFixed(1);
+      const vp = codec.lastVisualProgress();
+      updateVisualProgressStats(vp);
 
       const verifySess = codec.openArchive(nbvBytes);
       const decAll = new Uint8Array(rawAll.byteLength);
       const frameBytes = W * H * 4;
-      for (let f = 0; f < NF; f++) {
-        verifySess.decodeFrameRgba(f, decAll.subarray(f * frameBytes, (f + 1) * frameBytes));
-      }
+      for (let f = 0; f < NF; f++) verifySess.decodeFrameRgba(f, decAll.subarray(f * frameBytes, (f + 1) * frameBytes));
       verifySess.close();
 
       const srcSha = await sha256Hex(rawAll);
@@ -337,9 +479,10 @@
         rawBytes: rawAll.byteLength,
         nbvBytes: nbvBytes.byteLength,
         ratioPct: +(100 * nbvBytes.byteLength / rawAll.byteLength).toFixed(2),
+        patternsEvaluated: vp ? vp.patternsEvaluatedTotal : 0,
         frames: NF
       };
-      loadNbvBytes(nbvBytes, "WASM Live Synth");
+      loadNbvBytes(nbvBytes, "WASM 536.87M Synth");
       shaReport.innerHTML =
         `<div style="color:${exact ? '#34d399' : '#f87171'};font-weight:bold;">` +
         `${exact ? '100% BIT-EXACT WASM ROUND-TRIP VERIFIED' : 'MISMATCH!'} (${encMs} ms)</div>` +
@@ -364,9 +507,8 @@
 
     document.getElementById("btnPlay").onclick = () => {
       if (!session) return;
-      if (playing) {
-        stopPlayback();
-      } else {
+      if (playing) { stopPlayback(); }
+      else {
         playing = true;
         document.getElementById("btnPlay").innerHTML = "&#9208; Pause";
         const iv = Math.max(16, Math.round(1000 / (session.fps || 24)));

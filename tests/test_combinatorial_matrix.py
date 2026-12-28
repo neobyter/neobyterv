@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-test_combinatorial_matrix.py — Extensive Combinatorial Unit, Cross-Platform,
-Browser/Player, Negative-Tamper, & Full Open-Source Lossless Video Benchmark Suite
+test_combinatorial_matrix.py -- extensive combinatorial unit, cross-platform,
+browser/player, negative-tamper, & full open-source lossless video benchmark suite
 for neobyterv (.nbv).
 """
 import concurrent.futures
@@ -47,7 +47,7 @@ def sha256_file(path):
 
 
 def make_synthetic_raw(w, h, nf, pix_fmt, mode="holistic"):
-    """Synthesizes deterministic raw planar video exercising outlines, gradients, HV splits, stacking, CDC, & phantom words."""
+    """synthesizes deterministic raw planar video exercising outlines, gradients, hv splits, stacking, cdc, & phantom words."""
     out = bytearray()
     if pix_fmt == "gray8":
         psizes = [(w, h)]
@@ -63,11 +63,11 @@ def make_synthetic_raw(w, h, nf, pix_fmt, mode="holistic"):
         raise ValueError(pix_fmt)
 
     for fn in range(nf):
-        # Shot-reverse-shot & exact clone exercise on frame 4 & 5
+        # shot-reverse-shot & exact clone exercise on frame 4 & 5
         eff_fn = 0 if (nf >= 6 and fn == 4) else (1 if (nf >= 6 and fn == 5) else fn)
         for pi, (pw, ph) in enumerate(psizes):
             if pi == 3:
-                # Translucent alpha badge + opaque background
+                # translucent alpha badge + opaque background
                 for y in range(ph):
                     for x in range(pw):
                         out.append(180 if (8 <= x < pw // 2 and 6 <= y < ph // 2) else 255)
@@ -79,17 +79,17 @@ def make_synthetic_raw(w, h, nf, pix_fmt, mode="holistic"):
                 for x in range(pw):
                     d2 = (x - cx) ** 2 + (y - cy) ** 2
                     if d2 <= rad2:
-                        # 3D Zernike / Phong interior
+                        # 3d zernike / phong interior
                         v = max(20, min(245, 230 - (d2 * 120) // rad2 + pi * 12))
                     elif y == ph // 4:
-                        # Sharp 1px stroke
+                        # sharp 1px stroke
                         v = 248 - pi * 30
                     elif mode == "phantom_cdc" and y >= (ph * 2) // 3:
-                        # Byte-shifted recurring 2x2 near-neighbour words (exercises Phantom-Color Words & Gear FastCDC!)
+                        # byte-shifted recurring 2x2 near-neighbour words (exercises phantom-color words & gear fastcdc!)
                         sx = x + eff_fn
                         v = 40 + ((sx & 1) * 19) + ((y & 1) * 27) + pi * 11
                     else:
-                        # Smooth polynomial + anisotropic split band
+                        # smooth polynomial + anisotropic split band
                         band = 28 if (x > (pw * 3) // 5) else 0
                         v = (24 + (x * 90) // max(1, pw) + (y * 60) // max(1, ph) + band + pi * 17) & 255
                     out.append(v & 255)
@@ -165,7 +165,7 @@ def main():
     print("PHASE 2: EXTENSIVE COMBINATORIAL FUNCTION, FORMAT, GEOMETRY, & TAMPER MATRIX", flush=True)
     print("================================================================================", flush=True)
     with tempfile.TemporaryDirectory(dir=SCRATCH) as td:
-        # 2A. All 6 Pixel Formats x Odd/Even Geometries x Preset Levels (-1, -3, -5, -6, -8, --sha-bf, -u, --round-robin)
+        # 2a. all 6 pixel formats x odd/even geometries x preset levels (-1, -3, -5, -6, -8, --sha-bf, -u, --round-robin)
         pix_matrix = [
             ("gray8",   33, 19, 5, ["-6"]),
             ("gray8",   96, 64, 6, ["-6", "--sha-bf"]),
@@ -196,7 +196,7 @@ def main():
             report["combinatorial_passed"] += 1
         print(f"  [MATRIX 2A PASS] {len(pix_matrix)} pixel-format x odd-geometry x level/GOP/thread/sha-bf/round-robin combinations (100% bit-exact)", flush=True)
 
-        # 2B. Selective Frame Slicing (--frames start:count) across multi-GOP boundaries + SVG export + vector-only synthesis
+        # 2b. selective frame slicing (--frames start:count) across multi-gop boundaries + svg export + vector-only synthesis
         slice_y4m = f"{td}/slice_src.y4m"
         with open(slice_y4m, "wb") as f:
             f.write(b"YUV4MPEG2 W96 H64 F30:1 Ip A1:1 C444\n")
@@ -218,7 +218,7 @@ def main():
         report["combinatorial_passed"] += 1
         print("  [MATRIX 2B PASS] 5 multi-GOP random-access --frames slices + W3C --export-svg + --export-vector-only verified", flush=True)
 
-        # 2C. Native Image & Frame-Directory Formats (.ppm, .pgm, .bmp, dir/*.ppm -> .nbv -> dir/*.bmp)
+        # 2c. native image & frame-directory formats (.ppm, .pgm, .bmp, dir/*.ppm -> .nbv -> dir/*.bmp)
         img_dir_in = f"{td}/frames_in"
         img_dir_out = f"{td}/frames_out"
         os.makedirs(img_dir_in, exist_ok=True)
@@ -234,7 +234,7 @@ def main():
         run_cmd([NBV, "-q", "-t", dir_nbv])
         run_cmd([NBV, "-q", "-f", "-x", dir_nbv, "-o", f"{img_dir_out}/"])
         assert len([x for x in os.listdir(img_dir_out) if x.endswith(".ppm")]) == 4
-        # Single BMP & PGM bit-exact round-trips
+        # single bmp & pgm bit-exact round-trips
         bmp_nbv = f"{td}/one_ppm.nbv"
         ppm_rt = f"{td}/one_rt.ppm"
         run_cmd([NBV, "-q", "-f", "-6", f"{img_dir_in}/f_000.ppm", "-o", bmp_nbv])
@@ -243,7 +243,7 @@ def main():
         report["combinatorial_passed"] += 3
         print("  [MATRIX 2C PASS] Frame directory sequence + PPM/BMP image sequence 100% bit-exact", flush=True)
 
-        # 2D. Universal Video Player & Audio Sidecar Round-Trip (MKV FFV1+FLAC, MP4 H264-qp0, WebM VP9-lossless, MOV QuickTime, --pipe-y4m, Shared Lib, V8 WASM)
+        # 2d. universal video player & audio sidecar round-trip (mkv ffv1+flac, mp4 h264-qp0, webm vp9-lossless, mov quicktime, --pipe-y4m, shared lib, v8 wasm)
         src_av = os.path.join(CORPUS, "popular_ffv1_flac_lossless.mkv")
         av_nbv = f"{td}/av_with_audio.nbv"
         run_cmd([NBV, "-q", "-f", "-6", "--frames", "0:8", src_av, "-o", av_nbv])
@@ -254,12 +254,12 @@ def main():
             run_cmd([NBV, "-q", "-f", "-x", av_nbv, "-o", out_m])
             assert os.path.getsize(out_m) > 1024, f"Empty player output for .{ext}"
             report["combinatorial_passed"] += 1
-        # Verify --pipe-y4m player pipe
+        # verify --pipe-y4m player pipe
         p1 = subprocess.Popen([NBV, "--pipe-y4m", av_nbv], stdout=subprocess.PIPE)
         p2 = subprocess.Popen(["ffmpeg", "-v", "error", "-f", "yuv4mpegpipe", "-i", "-", "-f", "null", "-"], stdin=p1.stdout)
         p1.stdout.close()
         assert p2.wait() == 0 and p1.wait() == 0
-        # Verify libneobyterv.so shared library + V8 WebAssembly decode of the exact same av_with_audio.nbv!
+        # verify libneobyterv.so shared library + v8 webassembly decode of the exact same av_with_audio.nbv!
         lib = ctypes.CDLL(f"{LIBDIR}/libneobyterv.so")
         lib.nbv_dec_open_mem.argtypes = [ctypes.c_char_p, ctypes.c_size_t]
         lib.nbv_dec_open_mem.restype = ctypes.c_void_p
@@ -297,7 +297,7 @@ def main():
         report["combinatorial_passed"] += 3
         print("  [MATRIX 2D PASS] Universal Players (.mkv/.mp4/.webm/.mov/.y4m + audio sidecar + --pipe-y4m + libneobyterv.so + V8 WASM) verified", flush=True)
 
-        # 2E. Corrupt / Bit-Rot / Truncation Negative Fuzz Matrix (8 distinct corruption vectors)
+        # 2e. corrupt / bit-rot / truncation negative fuzz matrix (8 distinct corruption vectors)
         good = bytearray(av_blob)
         corrupt_cases = [
             ("bad_magic",       bytes([0x00]) + bytes(good[1:])),
@@ -315,7 +315,7 @@ def main():
                 f.write(cbytes)
             pr = run_cmd([NBV, "-t", cp], expect_ok=False)
             assert pr.returncode != 0, f"Corrupt vector {cname} unexpectedly passed -t!"
-            # Also verify in-memory C/WASM parser safely rejects without crashing
+            # also verify in-memory c/wasm parser safely rejects without crashing
             sh_bad = lib.nbv_dec_open_mem(cbytes, len(cbytes))
             if sh_bad:
                 ok_all = all(lib.nbv_dec_frame_rgba(sh_bad, fi, rbuf) == 1 for fi in range(8))
@@ -337,7 +337,7 @@ def main():
                 hf.write(make_synthetic_raw(320, 240, 1, "yuv420p", "phantom_cdc"))
 
     bench_items = [
-        # Category A: Loose-License Open-Source Lossless Original Uncompressed .y4m Videos
+        # category a: loose-license open-source lossless original uncompressed .y4m videos
         ("Lossless-Orig", "holistic_scene_320x240_24f.y4m",      holistic_p,                                             "Synthetic Vector+Phantom Ref (MIT/0BSD)"),
         ("Lossless-Orig", "cc0_sita_vector_360p24_48f.y4m",      f"{CORPUS}/cc0_sita_vector_360p24_48f.y4m",             "CC0 1.0 Public Domain (2D Vector Anim)"),
         ("Lossless-Orig", "akiyo_qcif_300f_full.y4m",            f"{CORPUS}/akiyo_qcif_300f_full.y4m",                   "Open Test Original (Full 300f MD5-OK)"),
@@ -349,12 +349,12 @@ def main():
         ("Lossless-Orig", "svt_intotree_422_720p50_12f.y4m",     f"{CORPUS}/svt_intotree_422_720p50_12f.y4m",            "No-Copyright SVT 4:2:2 Chroma Master"),
         ("Lossless-Orig", "svt_intotree_444_720p50_12f.y4m",     f"{CORPUS}/svt_intotree_444_720p50_12f.y4m",            "No-Copyright SVT 4:4:4 Chroma Master"),
         ("Lossless-Orig", "tum_blue_sky_1080p25_12f.y4m",        f"{CORPUS}/tum_blue_sky_1080p25_12f.y4m",               "No-Copyright TUM 1080p25 HD Master"),
-        # Category B: Popular Video Containers / Codecs (MKV/FFV1+FLAC, MP4/H.264+AAC, WebM/VP9-Lossless, MOV/QuickTime-RGB24)
+        # category b: popular video containers / codecs (mkv/ffv1+flac, mp4/h.264+aac, webm/vp9-lossless, mov/quicktime-rgb24)
         ("Popular-Fmt",   "popular_quicktime_rgb24.mov",         f"{CORPUS}/popular_quicktime_rgb24.mov",                "QuickTime RGB24 PNG Container (CC0)"),
         ("Popular-Fmt",   "popular_ffv1_flac_lossless.mkv",      f"{CORPUS}/popular_ffv1_flac_lossless.mkv",             "Matroska FFV1+FLAC A/V (CC-BY 3.0)"),
         ("Popular-Fmt",   "popular_vp9_lossless.webm",           f"{CORPUS}/popular_vp9_lossless.webm",                  "WebM VP9-Lossless Browser Video"),
         ("Popular-Fmt",   "popular_h264_aac.mp4",                f"{CORPUS}/popular_h264_aac.mp4",                       "MP4 H.264+AAC Popular Container"),
-        # Category C: Real 1080p Cinema Multi-Scene Samples from /mnt/n/video/001..035 - Logistics
+        # category c: real 1080p cinema multi-scene samples from /mnt/n/video/001..035 - logistics
         ("Local-1080p",   "logistics_p01_1080p_12f.y4m",         f"{CORPUS}/logistics_p01_1080p_12f.y4m",                "Logistics Part 01 (1920x1080)"),
         ("Local-1080p",   "logistics_p12_1080p_12f.y4m",         f"{CORPUS}/logistics_p12_1080p_12f.y4m",                "Logistics Part 12 (1920x1080)"),
         ("Local-1080p",   "logistics_p35_1080p_12f.y4m",         f"{CORPUS}/logistics_p35_1080p_12f.y4m",                "Logistics Part 35 (1920x1080)"),
@@ -382,7 +382,7 @@ def main():
             run_cmd([NBV, "-t", nbv_p])
             dec_s = time.time() - t1
 
-            # For raw .y4m originals, ALSO extract back to .y4m and assert 100% file-level SHA-256 identity!
+            # for raw .y4m originals, also extract back to .y4m and assert 100% file-level sha-256 identity!
             y4m_exact = True
             if src_p.endswith(".y4m"):
                 rt_y4m = f"{td}/{label}.rt.y4m"

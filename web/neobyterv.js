@@ -1,7 +1,7 @@
 /*
- * neobyterv.js — Universal Browser & Node/Deno/Worker WebAssembly SDK for .nbv Lossless Video
- * SPDX-License-Identifier: MIT OR 0BSD
- * Supports Chrome, Firefox, Safari, Edge, iOS Safari, Android Chrome, Node.js, Deno, Bun.
+ * neobyterv.js -- universal browser & node/deno/worker webassembly sdk for .nbv lossless video
+ * spdx-license-identifier: mit or 0bsd
+ * supports chrome, firefox, safari, edge, ios safari, android chrome, node.js, deno, bun.
  */
 (function (root, factory) {
   if (typeof module === "object" && module.exports) {
@@ -67,6 +67,16 @@
       this._ensureOpen();
       const ok = this._ex.nbv_dec_frame_rgba(this._ptr, frameIdx >>> 0, this._rgbaPtr);
       if (!ok) throw new Error(`neobyterv: SHA-256 verification or decode failed at frame ${frameIdx}`);
+      return this._copyRgbaOut(targetBuf);
+    }
+
+    decodeFrameVecRgba(frameIdx, targetBuf) {
+      this._ensureOpen();
+      if (typeof this._ex.nbv_dec_frame_vec_rgba !== "function") {
+        return this.decodeFrameRgba(frameIdx, targetBuf);
+      }
+      const ok = this._ex.nbv_dec_frame_vec_rgba(this._ptr, frameIdx >>> 0, this._rgbaPtr);
+      if (!ok) throw new Error(`neobyterv: vector prediction decode failed at frame ${frameIdx}`);
       return this._copyRgbaOut(targetBuf);
     }
 
@@ -153,7 +163,7 @@
         try {
           return finish((await WebAssembly.instantiateStreaming(resp.clone(), imports)).instance);
         } catch (_) {
-          /* Fall back to ArrayBuffer instantiation when server omits application/wasm MIME */
+          /* fall back to arraybuffer instantiation when server omits application/wasm mime */
         }
       }
       return finish((await WebAssembly.instantiate(await resp.arrayBuffer(), imports)).instance);
@@ -170,6 +180,39 @@
         return new NBVSession(this.exports, sessPtr, u8.byteLength);
       } finally {
         this.exports.nbv_mem_free(inPtr);
+      }
+    }
+
+    lastVisualProgress() {
+      if (typeof this.exports.nbv_last_visual_progress_json !== "function") return null;
+      const cap = 4096;
+      const ptr = this.exports.nbv_mem_alloc(cap);
+      if (!ptr) return null;
+      try {
+        const len = this.exports.nbv_last_visual_progress_json(ptr, cap) >>> 0;
+        if (!len) return null;
+        const txt = (UTF8_DECODER || new TextDecoder("utf-8")).decode(
+          new Uint8Array(this.exports.memory.buffer, ptr, len)
+        );
+        const j = JSON.parse(txt);
+        return {
+          phase: j.phase,
+          doneFrames: j.done_frames,
+          totalFrames: j.total_frames,
+          pct: j.pct,
+          fps: j.fps,
+          ratioPct: j.ratio_pct,
+          exactZeroPct: j.exact_zero_pct,
+          patternsEvaluatedFrame: j.patterns_evaluated_frame,
+          patternsEvaluatedTotal: j.patterns_evaluated_total,
+          overlapLayersActive: j.overlap_layers_active,
+          vpStaticTilesSkipped: j.vp_static_tiles_skipped,
+          vpHotspotTilesBoosted: j.vp_hotspot_tiles_boosted,
+          dirtyTileMask: j.dirty_tile_mask,
+          primHist: j.prim_hist
+        };
+      } finally {
+        this.exports.nbv_mem_free(ptr);
       }
     }
 

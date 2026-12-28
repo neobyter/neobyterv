@@ -1,14 +1,14 @@
 # neobyterv
 
-`neobyterv` (version `1.1.0`) is a single-file `c11` (`neobyterv.c`) pixel-exact
-lossless mathematical vector-graphics, phantom-colour word, and modular-residual
-video and image-sequence codec using the native `.nbv` (`n.b.v.1`) container. it
-needs zero third-party `c` runtime libraries, compiles across `21` native o.s. +
-c.p.u. targets alongside `6` shared/static `c` a.b.i. binaries and a `240,319`-b
-browser webassembly reactor (`web/neobyterv.wasm`), and records 256-bit f.i.p.s.
-180-4 s.h.a.-256 digests in every `n.b.v.f.` frame header and `n.b.v.i.` trailer
-index. full 30-video (`956`-frame, `603,294,720`-sample) zero-error verification
-digests plus cross-runtime parity proofs appear inside `./PIXEL_EXACT_PROOF.md`.
+`neobyterv` (version `1.2.0`) is a single-file `c11` (`neobyterv.c`) pixel-exact
+lossless mathematical vector-graphics, 536.87m-equation manifold, phantom-colour
+word, and modular-residual video codec using the `.nbv` (`n.b.v.1`) container. a
+zero-third-party-c-library build compiles across `21` native o.s./c.p.u. targets
+(packed compactly via `neobyterx`), native windows/macos/linux visual-progress c
+studio g.u.i.s (`neobyterv_gui.c`), `6` `c` a.b.i. libraries, plus webassembly a
+reactor (`web/neobyterv.wasm`), verifying 256-bit s.h.a.-256 per frame & stream.
+full 30-video (`956`-frame, `603,294,720`-sample) zero-error verification proofs
+and cross-runtime parity tables remain recorded inside `./PIXEL_EXACT_PROOF.md`.
 
 ## table of contents.
 
@@ -16,10 +16,11 @@ digests plus cross-runtime parity proofs appear inside `./PIXEL_EXACT_PROOF.md`.
 2. [codec vs external containers.](#codec-vs-external-containers) -- mux options
 3. [raw streams, images, and s.v.g.](#raw-streams-images-and-svg) -- c exporters
 4. [vector and hash pipeline.](#vector-and-hash-pipeline) -- stage-a/b/c algebra
-5. [platforms, w.a.s.m., and players.](#platforms-wasm-and-players) -- 21 builds
-6. [30-video pixel-exact proof.](#30-video-pixel-exact-proof) -- 603.29 m.b. set
-7. [building and test suites.](#building-and-test-suites) -- c11 & a.s.a.n. runs
-8. [license and corpus notices.](#license-and-corpus-notices) -- m.i.t./0.b.s.d.
+5. [536.87m manifold and studio g.u.i.s.](#53687m-manifold-and-studio-guis) - ui
+6. [platforms, w.a.s.m., and players.](#platforms-wasm-and-players) -- 21 builds
+7. [30-video pixel-exact proof.](#30-video-pixel-exact-proof) -- 603.29 m.b. set
+8. [building and test suites.](#building-and-test-suites) -- c11 & a.s.a.n. runs
+9. [license and corpus notices.](#license-and-corpus-notices) -- m.i.t./0.b.s.d.
 
 ## guarantees and dependencies.
 
@@ -122,14 +123,14 @@ history bank without calling a single `libm` floating-point rasterizer function:
    cost drops. by a funny 19th-century coincidence, orthogonalizing parabolas on
    squares (`3x^2 - 1`) and lenses on disks (`2r^2 - 1`) yields consecutive `(3`
    and `2)` integer weights straight into our shared fixed-point background fit.
-2. stage-b `h.v.` + `z`-order quadtree (`64x64..4x4`) across 27 primitives: fits
+2. stage-b `h.v.` + `z`-order quadtree (`64x64..4x4`) across 29 primitives: fits
    smooth surfaces (`solid`, `linear-grad`, `bilinear`, `gouraud-tri`, `zernike`
    and `biquad-gram`, `trig-wave`), discontinuities (`wedgelet`, `platelet`, and
    `bezier-curvelet`, rational `d/(w+|d|)` `sigmoid-dof-edge`, compact `(1-r^2)`
    squared wendland `phong-highlight`, `gabor-detail-tex`, + `bilateral-stroke`)
    temporal/spatial modes (`palette-contour`, r.d.-pruned `dyadic-hash2d`, `0`-b
-   `inter-skip`, half-pel `inter-mv`, `intra-bc-2d`, `cfl-linear`, `local-patch`
-   plus five `v0` blank deltas), 2-layer blank stacking, plus `phantom-nb-word`.
+   `inter-skip`, `inter-mv`, `1/4`-px `inter-affine-flow`, `inter-wedge-flow`, +
+   `intra-bc`, `cfl-linear`, `local-patch`, 5 `v0` deltas), + `phantom-nb-word`.
    three quiet coincidences live here: `4x4` hits the rare `4^2 = 2^4 = 16` spot
    matching 16-word s.h.a.-256 blocks; exact `2^32 / den` reciprocals and `(1 -`
    `r^2)^2` vanishing in value and slope at `r = 1` make `x86`, a.r.m.64, plus a
@@ -152,6 +153,32 @@ history bank without calling a single `libm` floating-point rasterizer function:
    `z_256` permutes all `256^3 = 16,777,216` r.g.b. triples bijectively, needing
    zero carry bits and turning overflow from a bug into lossless reconstruction.
 
+## 536.87m manifold and studio g.u.i.s.
+
+prior to quadtree leaf partitioning, `neobyterv` observes up to `12` overlapping
+feathered vector layers drawn from `536,870,912` (`2^29`) closed-form integer 2d
+equations across `16` overlapping spatial windows (`8,589,934,592` 32-bit reps):
+
+- exact adjoint-warp cauchy-schwarz sweep + fine/coarse memoization: evaluates 8
+  primary coordinate warps (`8 x 16,777,216 = 134.2m` equations on round `0`) or
+  regional hotspot windows, `268.4m` radon ridgelets & conics, and `65,536` 16-b
+  crystallographic waves (`1.5b..2.5b` representations/frame) with 1-pass o.m.p.
+  gauss-seidel amplitude polish, retaining layers strictly when plane bytes drop
+- native plus w.a.s.m. visual-progress studio g.u.i.s (`neobyterv_gui.c`, `web`)
+  windows win32 g.d.i. `.exe`s (`x64`/`arm64`/`x86`), macos universal2 `16`-kib,
+  cocoa `gui/macos/NeobyterV.app`, linux loopback studio (`neobyterv-gui`), plus
+  `web/player.html` render synchronized 3-canvas monitors (exact pixels, pure 2d
+  vector prediction `v(x,y)`, and residual heatmaps with `8x8` dirty-tile grids)
+- compact `neobyterx` self-extracting binaries: every `./bin/neobyterv-*` target
+  calls `neobyterx` (`~47` k.i.b.) to unpack plus s.h.a.-256-verify itself once,
+  on first launch (`neobyterv-linux-arm64` drops from `593` k.i.b. -> `287` kib)
+
+```sh
+# build and verify win32, macos neobyterv.app, linux, and wasm studio guis
+TMPDIR=/mnt/n/scratch python3 scripts/build_guis.py
+./bin/neobyterv-gui-linux-arm64 --self-test
+```
+
 ## platforms, w.a.s.m., and players.
 
 - `21` native cross-platform c.l.i. builds (`./bin/` plus `SHA256SUMS`): dynamic
@@ -163,7 +190,7 @@ history bank without calling a single `libm` floating-point rasterizer function:
   binaries (`libneobyterv.so`, `libneobyterv.a`, `neobyterv-x86_64.dll`, `arm64`
   `.dll`, `libneobyterv-arm64.dylib`, plus `libneobyterv-x86_64.dylib`) exposing
   in-memory r.g.b.a., planar, phantom-map, plus w.3.c. s.v.g. session functions.
-- browser webassembly s.d.k. plus player (`./web/`): `neobyterv.wasm` (`240,319`
+- browser webassembly s.d.k. plus player (`./web/`): `neobyterv.wasm` (`290,564`
   bytes), universal u.m.d. module `neobyterv.js`, with `player.html` canvas plus
   w.3.c. s.v.g. d.o.m., live phantom-word overlays, and webcrypto s.h.a.-256 id.
 - desktop media player streaming through built-in `--play` or `--pipe-y4m` pipe:
